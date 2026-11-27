@@ -354,14 +354,68 @@ def fetch_schedule(
         raise ScraperError(f"Unsupported SCRAPER_MODE: {resolved_mode!r}")
 
     url = f"{WAT_BASE_URL}?grupa_id={grupa_id}"
+    # Keep the headers browser-like, but let Requests negotiate compression.
+    # In particular, do not advertise "br" unless a Brotli decoder is installed.
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; WATCalendarSync/1.0)",
-        "Accept-Language": "pl-PL,pl;q=0.9",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            "image/avif,image/webp,*/*;q=0.8"
+        ),
+        "Accept-Language": "pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+        "Upgrade-Insecure-Requests": "1",
     }
+
+    session = requests.Session()
+    session.headers.update(headers)
+
     try:
-        response = requests.get(url, headers=headers, timeout=timeout_seconds)
+        # Initialize a normal browser-like session and retain any cookies.
+        landing_response = session.get(
+            "https://planzajec.wcy.wat.edu.pl/",
+            timeout=timeout_seconds,
+            allow_redirects=True,
+        )
+        landing_response.raise_for_status()
+
+        # The timetable is then requested in the same session.
+        response = session.get(
+            url,
+            headers={
+                "Referer": landing_response.url,
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "same-origin",
+                "Sec-Fetch-User": "?1",
+            },
+            timeout=timeout_seconds,
+            allow_redirects=True,
+        )
         response.raise_for_status()
+
+        if not response.text.strip():
+            raise ScraperError(
+                f"The timetable endpoint returned an empty response: {response.url}"
+            )
+
     except requests.RequestException as exc:
         raise ScraperError(f"Failed to fetch timetable from {url}: {exc}") from exc
 
-    return parse_wat_html(response.text, grupa_id=grupa_id, timezone_name=timezone_name)
+    events = parse_wat_html(
+        response.text,
+        grupa_id=grupa_id,
+        timezone_name=timezone_name,
+    )
+    if not events:
+        raise ScraperError(
+            "The WAT server responded, but no timetable entries were parsed. "
+            "The page may have returned a bot-check, login page, or changed HTML."
+        )
+
+    return events
