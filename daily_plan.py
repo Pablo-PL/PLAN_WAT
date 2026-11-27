@@ -225,7 +225,6 @@ def send_embeds(webhook_url: str, embeds: list[dict[str, Any]], dry_run: bool = 
         response = session.post(
             webhook_url,
             json={
-                "username": "Plan zajęć WAT",
                 "embeds": payload_embeds,
                 "allowed_mentions": {"parse": []},
             },
@@ -240,7 +239,6 @@ def send_embeds(webhook_url: str, embeds: list[dict[str, Any]], dry_run: bool = 
             response = session.post(
                 webhook_url,
                 json={
-                    "username": "Plan zajęć WAT",
                     "embeds": payload_embeds,
                     "allowed_mentions": {"parse": []},
                 },
