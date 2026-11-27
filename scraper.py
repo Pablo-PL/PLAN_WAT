@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -14,6 +14,7 @@ import requests
 from models import LessonEvent
 
 WAT_BASE_URL = "https://planzajec.wcy.wat.edu.pl/pl/rozklad"
+PLANWAT_RAW_BASE = "https://raw.githubusercontent.com/kilerdevs/PlanWAT/data/timetables"
 DEFAULT_TIMEZONE = "Europe/Warsaw"
 DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
@@ -320,6 +321,282 @@ def get_mock_events(
     ]
 
 
+
+# ---------------------------------------------------------------------------
+# PlanWAT iCalendar source (cloud-friendly alternative to the WAT HTML source)
+# ---------------------------------------------------------------------------
+
+def _unfold_ical_lines(content: str) -> list[str]:
+    """Unfold RFC 5545 continuation lines."""
+    physical = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    logical: list[str] = []
+    for line in physical:
+        if line.startswith((" ", "\t")) and logical:
+            logical[-1] += line[1:]
+        elif line:
+            logical.append(line)
+    return logical
+
+
+def _ical_unescape(value: str) -> str:
+    """Unescape the text value encoding used by iCalendar."""
+    return (
+        value.replace("\\N", "\n")
+        .replace("\\n", "\n")
+        .replace("\\,", ",")
+        .replace("\\;", ";")
+        .replace("\\\\", "\\")
+    ).strip()
+
+
+def _ical_property(line: str) -> tuple[str, dict[str, str], str] | None:
+    """Split an iCalendar content line into name, parameters and value."""
+    if ":" not in line:
+        return None
+    left, value = line.split(":", 1)
+    parts = left.split(";")
+    name = parts[0].upper()
+    params: dict[str, str] = {}
+    for item in parts[1:]:
+        if "=" in item:
+            key, val = item.split("=", 1)
+            params[key.upper()] = val.strip('"')
+    return name, params, value
+
+
+def _ical_datetime(
+    value: str,
+    params: dict[str, str],
+    timezone_name: str,
+) -> datetime | None:
+    """Parse a DATE-TIME property into the configured local timezone.
+
+    DATE-only values are all-day events and are intentionally ignored by this
+    timetable synchronizer.
+    """
+    value = value.strip()
+    if len(value) == 8 and value.isdigit():
+        return None
+
+    if value.endswith("Z"):
+        parsed = datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        return parsed.astimezone(ZoneInfo(timezone_name))
+
+    fmt = "%Y%m%dT%H%M%S" if len(value) >= 15 else "%Y%m%dT%H%M"
+    parsed = datetime.strptime(value, fmt)
+    tzid = params.get("TZID") or timezone_name
+    return parsed.replace(tzinfo=ZoneInfo(tzid)).astimezone(ZoneInfo(timezone_name))
+
+
+def _planwat_block_for_start(start: datetime) -> str | None:
+    start_hm = start.strftime("%H:%M")
+    for block, (block_start, _block_end) in BLOCK_TIMES.items():
+        if start_hm == block_start:
+            return block
+    return None
+
+
+def parse_planwat_ics(
+    content: str,
+    grupa_id: str,
+    timezone_name: str = DEFAULT_TIMEZONE,
+) -> tuple[list[LessonEvent], dict[str, str]]:
+    """Parse PlanWAT's published .ics calendar into normalized LessonEvent objects.
+
+    Returns (events, calendar_metadata). The PlanWAT feed intentionally does
+    not contain lecturer names, so LessonEvent.teacher is left empty.
+    """
+    lines = _unfold_ical_lines(content)
+    if "BEGIN:VCALENDAR" not in lines or "END:VCALENDAR" not in lines:
+        raise ScraperError("PlanWAT returned an invalid iCalendar document (missing VCALENDAR markers).")
+
+    metadata: dict[str, str] = {}
+    raw_events: list[dict[str, tuple[dict[str, str], str]]] = []
+    current: dict[str, tuple[dict[str, str], str]] | None = None
+
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            if current is not None:
+                raise ScraperError("PlanWAT calendar contains a nested VEVENT.")
+            current = {}
+            continue
+        if line == "END:VEVENT":
+            if current is None:
+                raise ScraperError("PlanWAT calendar contains END:VEVENT without BEGIN:VEVENT.")
+            raw_events.append(current)
+            current = None
+            continue
+
+        prop = _ical_property(line)
+        if not prop:
+            continue
+        name, params, value = prop
+        if current is None:
+            if name.startswith("X-PLAN-"):
+                metadata[name] = value.strip()
+        else:
+            current[name] = (params, value)
+
+    if current is not None:
+        raise ScraperError("PlanWAT calendar ended before VEVENT was closed.")
+
+    calendar_group = metadata.get("X-PLAN-GROUP", "").strip()
+    if not calendar_group:
+        raise ScraperError("PlanWAT calendar is missing X-PLAN-GROUP metadata.")
+    if calendar_group.upper() != grupa_id.upper():
+        raise ScraperError(
+            f"PlanWAT returned calendar for {calendar_group}, expected {grupa_id}."
+        )
+
+    events: list[LessonEvent] = []
+    seen_uids: set[str] = set()
+    for idx, props in enumerate(raw_events):
+        status = props.get("STATUS", ({}, ""))[1].strip().upper()
+        if status == "CANCELLED":
+            continue
+
+        start_prop = props.get("DTSTART")
+        end_prop = props.get("DTEND")
+        if not start_prop or not end_prop:
+            continue
+
+        start = _ical_datetime(start_prop[1], start_prop[0], timezone_name)
+        end = _ical_datetime(end_prop[1], end_prop[0], timezone_name)
+        if start is None or end is None:
+            continue
+        if end <= start:
+            continue
+
+        summary = _ical_unescape(props.get("SUMMARY", ({}, ""))[1])
+        category = _ical_unescape(props.get("CATEGORIES", ({}, ""))[1])
+        location = _ical_unescape(props.get("LOCATION", ({}, ""))[1])
+        uid = _ical_unescape(props.get("UID", ({}, ""))[1])
+        if not summary:
+            continue
+        if uid:
+            if uid in seen_uids:
+                raise ScraperError(f"Duplicate UID in PlanWAT calendar: {uid}")
+            seen_uids.add(uid)
+
+        # Preserve the legacy identity layout used by the WAT HTML scraper:
+        # group|YYYY_MM_DD|block|index. Index counts all VEVENTs, including
+        # skipped entries, which keeps existing state matching as close as possible.
+        block = _planwat_block_for_start(start)
+        date_key = start.strftime("%Y_%m_%d")
+        event_key = block or (uid if uid else f"event{idx}")
+
+        event = LessonEvent(
+            subject=summary,
+            lesson_type=normalize_lesson_type(category or "Zajęcia"),
+            start=start,
+            end=end,
+            room=location,
+            teacher="",
+            raw_id=f"{grupa_id}|{date_key}|{event_key}|{idx}",
+        )
+        if not _should_skip(event):
+            events.append(event)
+
+    if not events:
+        raise ScraperError(
+            f"PlanWAT calendar for {grupa_id} contained no usable timetable events; refusing empty sync."
+        )
+
+    events.sort(key=lambda event: (event.start, event.end, event.subject))
+    return events, metadata
+
+
+def _planwat_semester_candidates(today: date, forced_term: str | None) -> list[str]:
+    """Build semester folder names used by PlanWAT's data branch."""
+    if forced_term:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", forced_term):
+            raise ScraperError("Invalid PLANWAT_TERM; use a semester folder such as 2026-27-zima.")
+        return [forced_term]
+
+    # Academic year starts in August. We fetch both terms for that year and
+    # select the calendar whose published semester date range contains today.
+    academic_start = today.year if today.month >= 8 else today.year - 1
+    academic_end = str(academic_start + 1)[-2:]
+    prefix = f"{academic_start}-{academic_end}-"
+    return [f"{prefix}zima", f"{prefix}lato"]
+
+
+def fetch_planwat_schedule(
+    grupa_id: str,
+    timezone_name: str = DEFAULT_TIMEZONE,
+    timeout_seconds: int = 20,
+) -> list[LessonEvent]:
+    """Fetch current group calendar from PlanWAT's public data branch."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", grupa_id):
+        raise ScraperError(f"Invalid WAT group ID: {grupa_id!r}")
+
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    forced_term = os.getenv("PLANWAT_TERM", "").strip() or None
+    terms = _planwat_semester_candidates(today, forced_term)
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "WAT-Timetable-Sync/1.0 (+https://github.com/)",
+        "Accept": "text/calendar,text/plain;q=0.9,*/*;q=0.8",
+        "Cache-Control": "no-cache",
+    })
+
+    available: list[tuple[date | None, date | None, list[LessonEvent], dict[str, str], str]] = []
+    not_found: list[str] = []
+    for term in terms:
+        url = f"{PLANWAT_RAW_BASE}/{term}/{grupa_id}.ics"
+        try:
+            response = session.get(url, timeout=timeout_seconds)
+        except requests.RequestException as exc:
+            raise ScraperError(f"Failed to fetch PlanWAT calendar from {url}: {exc}") from exc
+
+        if response.status_code == 404:
+            not_found.append(term)
+            continue
+        if response.status_code != 200:
+            raise ScraperError(
+                f"PlanWAT returned HTTP {response.status_code} for {url}; refusing to sync uncertain data."
+            )
+
+        events, metadata = parse_planwat_ics(response.text, grupa_id, timezone_name)
+        start_text = metadata.get("X-PLAN-SEMESTER-START", "")
+        end_text = metadata.get("X-PLAN-SEMESTER-END", "")
+        if not start_text or not end_text:
+            raise ScraperError(
+                f"PlanWAT calendar for {grupa_id} is missing semester date metadata."
+            )
+        try:
+            semester_start = datetime.strptime(start_text, "%Y%m%d").date() if start_text else None
+            semester_end = datetime.strptime(end_text, "%Y%m%d").date() if end_text else None
+        except ValueError as exc:
+            raise ScraperError(f"Invalid semester date metadata in PlanWAT calendar for {grupa_id}.") from exc
+        available.append((semester_start, semester_end, events, metadata, term))
+
+    if not available:
+        terms_text = ", ".join(not_found or terms)
+        raise ScraperError(
+            f"PlanWAT has no calendar for group {grupa_id} in candidate semester folders: {terms_text}."
+        )
+
+    # Prefer the semester covering today's date. If neither calendar covers
+    # today, choose the nearest upcoming term; otherwise the most recent past.
+    covering = [item for item in available if item[0] and item[1] and item[0] <= today <= item[1]]
+    if covering:
+        chosen = covering[0]
+    else:
+        upcoming = [item for item in available if item[0] and item[0] > today]
+        if upcoming:
+            chosen = min(upcoming, key=lambda item: item[0])
+        else:
+            past = [item for item in available if item[1]]
+            chosen = max(past, key=lambda item: item[1]) if past else available[0]
+
+    _start, _end, events, metadata, term = chosen
+    generated = metadata.get("X-PLAN-GENERATED", "unknown")
+    print(
+        f"PlanWAT: group={grupa_id}, term={term}, generated={generated}, events={len(events)}"
+    )
+    return events
+
 def fetch_schedule(
     grupa_id: str,
     mode: str | None = None,
@@ -330,11 +607,15 @@ def fetch_schedule(
     """Fetch and normalize timetable events for a given WAT group ID.
 
     Modes:
+      - "planwat" : Fetch the group iCalendar feed from PlanWAT data branch (recommended).
       - "live"    : HTTP GET from planzajec.wcy.wat.edu.pl, parse HTML.
       - "fixture" : Load from JSON fixture file.
       - "mock"    : Return built-in sample events (no network needed).
     """
-    resolved_mode = (mode or os.getenv("SCRAPER_MODE", "live")).strip().lower()
+    resolved_mode = (mode or os.getenv("SCRAPER_MODE", "planwat")).strip().lower()
+
+    if resolved_mode == "planwat":
+        return fetch_planwat_schedule(grupa_id, timezone_name, timeout_seconds)
 
     if resolved_mode == "mock":
         return get_mock_events(grupa_id, timezone_name=timezone_name)
@@ -354,85 +635,28 @@ def fetch_schedule(
         raise ScraperError(f"Unsupported SCRAPER_MODE: {resolved_mode!r}")
 
     url = f"{WAT_BASE_URL}?grupa_id={grupa_id}"
-    # Keep the headers browser-like, but let Requests negotiate compression.
-    # In particular, do not advertise "br" unless a Brotli decoder is installed.
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
+            "Chrome/120.0.0.0 Safari/537.36"
         ),
-        "Accept": (
-            "text/html,application/xhtml+xml,application/xml;q=0.9,"
-            "image/avif,image/webp,*/*;q=0.8"
-        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7",
-        "Cache-Control": "no-cache",
-        "Pragma": "no-cache",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Referer": "https://planzajec.wcy.wat.edu.pl/",
+        "DNT": "1",
+        "Connection": "keep-alive",
         "Upgrade-Insecure-Requests": "1",
     }
-
     session = requests.Session()
     session.headers.update(headers)
-
     try:
-        # Try to initialize a browser-like session and collect cookies.
-        # Some hosting providers (including CI runners) may receive 403 here.
-        # A blocked landing page must not prevent trying the actual timetable URL.
-        referer = "https://planzajec.wcy.wat.edu.pl/"
-        try:
-            landing_response = session.get(
-                referer,
-                timeout=timeout_seconds,
-                allow_redirects=True,
-            )
-            if landing_response.ok:
-                referer = landing_response.url
-        except requests.RequestException:
-            # Continue with a direct timetable request; it may be accessible
-            # even when the site's landing page is not.
-            pass
-
-        response = session.get(
-            url,
-            headers={
-                "Referer": referer,
-                "Sec-Fetch-Dest": "document",
-                "Sec-Fetch-Mode": "navigate",
-                "Sec-Fetch-Site": "same-origin",
-                "Sec-Fetch-User": "?1",
-            },
-            timeout=timeout_seconds,
-            allow_redirects=True,
-        )
-
-        if response.status_code == 403:
-            raise ScraperError(
-                "WAT returned HTTP 403 for the timetable request. "
-                "The GitHub Actions runner may be blocked by the server's "
-                "firewall/WAF or IP policy; changing browser headers alone "
-                "cannot reliably resolve an IP-based block."
-            )
-
+        # First hit the main page to get cookies (session init)
+        session.get("https://planzajec.wcy.wat.edu.pl/", timeout=timeout_seconds)
+        response = session.get(url, timeout=timeout_seconds)
         response.raise_for_status()
-
-        if not response.text.strip():
-            raise ScraperError(
-                f"The timetable endpoint returned an empty response: {response.url}"
-            )
-
     except requests.RequestException as exc:
         raise ScraperError(f"Failed to fetch timetable from {url}: {exc}") from exc
 
-    events = parse_wat_html(
-        response.text,
-        grupa_id=grupa_id,
-        timezone_name=timezone_name,
-    )
-    if not events:
-        raise ScraperError(
-            "The WAT server responded, but no timetable entries were parsed. "
-            "The page may have returned a bot-check, login page, or changed HTML."
-        )
-
-    return events
+    return parse_wat_html(response.text, grupa_id=grupa_id, timezone_name=timezone_name)

@@ -55,7 +55,7 @@ jobs:
           GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
           GOOGLE_TOKEN_JSON_PAWEL: ${{ secrets.GOOGLE_TOKEN_JSON_PAWEL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          SCRAPER_MODE: ${{ vars.SCRAPER_MODE || 'live' }}
+          SCRAPER_MODE: planwat
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: |
           ARGS=""
