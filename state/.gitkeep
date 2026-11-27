@@ -1,0 +1,2 @@
+# This file keeps the state/ directory tracked in git.
+# Actual state files (state/<profile>.json) are committed by GitHub Actions after each sync.

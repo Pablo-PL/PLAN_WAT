@@ -1,0 +1,14 @@
+{
+  "timezone": "Europe/Warsaw",
+  "default_interval_hours": 4,
+  "profiles": [
+    {
+      "id": "pawel",
+      "label": "Paweł",
+      "grupa_id": "WCY25KX2S0",
+      "calendar_id": "e0a52579281f09eaf1839e1d1294f877c669bb6760408cbcc3417a2f73080378@group.calendar.google.com",
+      "interval_hours": 4,
+      "enabled": true
+    }
+  ]
+}

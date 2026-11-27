@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WAT Calendar Sync</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+    .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.95rem; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .tab {
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .tab.active { border-color: var(--accent); background: #0c4a6e; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-val { font-size: 1.05rem; font-weight: 600; word-break: break-all; }
+    .flash {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      font-weight: 500;
+    }
+    .flash.success { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--ok); }
+    .flash.error { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--err); }
+    form.inline { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    input[type="number"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.6rem;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    ul.colors { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+    ul.colors li {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>WAT Calendar Sync</h1>
+    <div class="sub">Zarządzanie profilami, interwałami i synchronizacją planu WAT z Google Calendar ({{ timezone_name }})</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="tabs">
+      {% for p in profiles %}
+        <a class="tab {% if selected_profile and p.id == selected_profile.id %}active{% endif %}"
+           href="{{ url_for('index', profile=p.id) }}">
+          {{ p.label }} ({{ p.grupa_id }}) {% if not p.enabled %}· wył.{% endif %}
+        </a>
+      {% endfor %}
+    </div>
+
+    {% if selected_profile and state %}
+      <div class="card">
+        <div class="grid">
+          <div>
+            <div class="stat-label">Profil / Grupa</div>
+            <div class="stat-val">{{ selected_profile.label }} ({{ selected_profile.grupa_id }})</div>
+          </div>
+          <div>
+            <div class="stat-label">Status</div>
+            <div class="stat-val">{{ "Aktywny" if selected_profile.enabled else "Wyłączony" }}</div>
+          </div>
+          <div>
+            <div class="stat-label">Ostatnia synchronizacja</div>
+            <div class="stat-val">{{ state.last_successful_sync or "Nigdy" }}</div>
+          </div>
+          <div>
+            <div class="stat-label">Śledzone zajęcia</div>
+            <div class="stat-val">{{ state.events|length }}</div>
+          </div>
+          <div>
+            <div class="stat-label">Ręcznie usunięte terminy</div>
+            <div class="stat-val">{{ state.deleted_slots|length }}</div>
+          </div>
+        </div>
+        <div style="margin-top: 0.75rem;">
+          <div class="stat-label">Google Calendar ID</div>
+          <div class="stat-val" style="font-size: 0.9rem;">{{ selected_profile.calendar_id }}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top: 0;">Ustawienia harmonogramu</h3>
+        <form class="inline" method="post" action="{{ url_for('update_settings', profile_id=selected_profile.id) }}">
+          <label>
+            Interwał (godz.):
+            <input type="number" name="interval_hours" min="1" max="168" value="{{ selected_profile.interval_hours }}" />
+          </label>
+          <label>
+            <input type="checkbox" name="enabled" {% if selected_profile.enabled %}checked{% endif %} />
+            Profil aktywny
+          </label>
+          <button type="submit">Zapisz ustawienia</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top: 0;">Ręczna synchronizacja</h3>
+        <form class="inline" method="post" action="{{ url_for('trigger_sync', profile_id=selected_profile.id) }}">
+          <label>
+            Źródło:
+            <select name="scraper_mode">
+              <option value="live">Live (strona WAT)</option>
+              <option value="fixture">Fixture (JSON)</option>
+              <option value="mock">Mock (dane testowe)</option>
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" name="dry_run" />
+            Dry run (bez zapisu)
+          </label>
+          <button type="submit">Wymuś synchronizację</button>
+        </form>
+        {% if state.deleted_slots %}
+          <form style="margin-top: 0.75rem;" method="post" action="{{ url_for('clear_deleted_slots', profile_id=selected_profile.id) }}">
+            <button type="submit" class="secondary">Odblokuj ręcznie usunięte terminy ({{ state.deleted_slots|length }})</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top: 0;">Przypisane kolory przedmiotów (Google colorId 1–11)</h3>
+        {% if state.subject_colors %}
+          <ul class="colors">
+            {% for subj, cid in state.subject_colors.items() %}
+              <li><span>{{ subj }}</span><strong>colorId: {{ cid }}</strong></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="sub" style="margin: 0;">Brak przypisanych kolorów (pojawią się po pierwszej synchronizacji).</p>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="card">Brak skonfigurowanych profili w <code>config.json</code>.</div>
+    {% endif %}
+  </div>
+</body>
+</html>

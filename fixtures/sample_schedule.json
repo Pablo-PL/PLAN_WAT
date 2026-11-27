@@ -1,0 +1,32 @@
+{
+  "grupa_id": "WCY25KX2S0",
+  "events": [
+    {
+      "raw_id": "fix-1",
+      "subject": "Matematyka dyskretna",
+      "lesson_type": "Wykład",
+      "start": "2026-11-30T08:00:00+01:00",
+      "end": "2026-11-30T09:35:00+01:00",
+      "room": "134/65",
+      "teacher": "dr hab. Jan Kowalski"
+    },
+    {
+      "raw_id": "fix-2",
+      "subject": "Matematyka dyskretna",
+      "lesson_type": "Ćwiczenia",
+      "start": "2026-12-01T10:00:00+01:00",
+      "end": "2026-12-01T11:35:00+01:00",
+      "room": "205/65",
+      "teacher": "mgr Anna Nowak"
+    },
+    {
+      "raw_id": "fix-3",
+      "subject": "Programowanie obiektowe",
+      "lesson_type": "Laboratorium",
+      "start": "2026-12-02T12:00:00+01:00",
+      "end": "2026-12-02T13:35:00+01:00",
+      "room": "lab. 12/65",
+      "teacher": "dr inż. Piotr Wiśniewski"
+    }
+  ]
+}

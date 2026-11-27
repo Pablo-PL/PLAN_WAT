@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local secrets & credentials (never commit!)
+.env
+.env.*
+credentials.json
+token.json
+token_*.json
+service_account.json
+*secret*.json
+*.pem
+
+# State files are intentionally committed (GitHub Actions pushes them after each sync)
+# Do NOT add state/ here

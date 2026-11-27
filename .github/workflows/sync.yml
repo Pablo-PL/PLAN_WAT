@@ -1,0 +1,74 @@
+name: Sync WAT Timetable
+
+on:
+  schedule:
+    # Base hourly tick; per-profile interval_hours (default 4h) is checked in sync.py
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Optional profile ID (leave empty for all enabled profiles)"
+        required: false
+        default: ""
+      force:
+        description: "Force sync even if interval_hours has not elapsed"
+        type: boolean
+        required: false
+        default: true
+      dry_run:
+        description: "Run without writing to Google Calendar, Discord, or state/"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run timetable sync
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SCRAPER_MODE: ${{ vars.SCRAPER_MODE || 'live' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          ARGS=""
+          if [ -n "${{ inputs.profile }}" ]; then
+            ARGS="$ARGS --profile ${{ inputs.profile }}"
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python sync.py $ARGS
+
+      - name: Commit and push updated state
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): update timetable sync state [skip ci]"
+            git push
+          else
+            echo "No state changes to commit."
+          fi
