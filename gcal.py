@@ -32,7 +32,7 @@ class CalendarClientProtocol(Protocol):
 
 def _load_json_env(value: str) -> dict[str, Any]:
     """Parse either a raw JSON string or a path to a JSON file."""
-    stripped = value.strip()
+    stripped = value.strip().strip("\ufeff")  # strip whitespace and BOM
     if stripped.startswith("{"):
         return json.loads(stripped)
     path = Path(stripped)
