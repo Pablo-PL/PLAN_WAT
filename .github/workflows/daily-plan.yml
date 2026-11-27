@@ -1,0 +1,62 @@
+name: Daily WAT Plan to Discord
+
+on:
+  schedule:
+    # Europe/Warsaw is UTC+1 in winter and UTC+2 in summer.
+    # The Python script sends only when the local time is 06:xx.
+    - cron: "0 4,5 * * *"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Optional profile ID (leave empty for all enabled profiles)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Preview the message without sending it to Discord"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-wat-plan
+  cancel-in-progress: false
+
+jobs:
+  daily-plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send daily plan
+        env:
+          DISCORD_DAILY_WEBHOOK_URL: ${{ secrets.DISCORD_DAILY_WEBHOOK_URL }}
+          SCRAPER_MODE: planwat
+          PROFILE_ID: ${{ inputs.profile }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ -n "$PROFILE_ID" ]; then
+            ARGS+=(--profile "$PROFILE_ID")
+          fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            ARGS+=(--force)
+            if [ "$DRY_RUN_INPUT" = "true" ]; then
+              ARGS+=(--dry-run)
+            fi
+          fi
+          python daily_plan.py "${ARGS[@]}"
