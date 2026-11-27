@@ -376,19 +376,27 @@ def fetch_schedule(
     session.headers.update(headers)
 
     try:
-        # Initialize a normal browser-like session and retain any cookies.
-        landing_response = session.get(
-            "https://planzajec.wcy.wat.edu.pl/",
-            timeout=timeout_seconds,
-            allow_redirects=True,
-        )
-        landing_response.raise_for_status()
+        # Try to initialize a browser-like session and collect cookies.
+        # Some hosting providers (including CI runners) may receive 403 here.
+        # A blocked landing page must not prevent trying the actual timetable URL.
+        referer = "https://planzajec.wcy.wat.edu.pl/"
+        try:
+            landing_response = session.get(
+                referer,
+                timeout=timeout_seconds,
+                allow_redirects=True,
+            )
+            if landing_response.ok:
+                referer = landing_response.url
+        except requests.RequestException:
+            # Continue with a direct timetable request; it may be accessible
+            # even when the site's landing page is not.
+            pass
 
-        # The timetable is then requested in the same session.
         response = session.get(
             url,
             headers={
-                "Referer": landing_response.url,
+                "Referer": referer,
                 "Sec-Fetch-Dest": "document",
                 "Sec-Fetch-Mode": "navigate",
                 "Sec-Fetch-Site": "same-origin",
@@ -397,6 +405,15 @@ def fetch_schedule(
             timeout=timeout_seconds,
             allow_redirects=True,
         )
+
+        if response.status_code == 403:
+            raise ScraperError(
+                "WAT returned HTTP 403 for the timetable request. "
+                "The GitHub Actions runner may be blocked by the server's "
+                "firewall/WAF or IP policy; changing browser headers alone "
+                "cannot reliably resolve an IP-based block."
+            )
+
         response.raise_for_status()
 
         if not response.text.strip():
