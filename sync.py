@@ -206,6 +206,7 @@ def sync_profile(
                     lesson_type=lesson.lesson_type,
                     start=lesson.start,
                     room=lesson.room,
+                    end=lesson.end,
                 )
             )
         else:
@@ -253,6 +254,7 @@ def sync_profile(
                     start=lesson.start,
                     room=lesson.room,
                     details=diff_text,
+                    end=lesson.end,
                 )
             )
 
@@ -270,6 +272,8 @@ def sync_profile(
                         subject=tracked.get("subject", "Przedmiot"),
                         lesson_type=tracked.get("lesson_type", "Zajęcia"),
                         start=datetime.fromisoformat(tracked["start"]),
+                        end=datetime.fromisoformat(tracked["end"]) if tracked.get("end") else None,
+                        room=tracked.get("room", ""),
                     )
                 )
 

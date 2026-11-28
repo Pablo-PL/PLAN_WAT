@@ -6,52 +6,31 @@ from pathlib import Path
 
 import pytest
 
-from notifier import _split_message, format_discord_message
+from notifier import format_discord_embeds
 from models import SyncChange
 
 
 # ---------------------------------------------------------------------------
-# _split_message
+# Color-coded Discord embeds
 # ---------------------------------------------------------------------------
 
-def test_split_message_short():
-    text = "krótka wiadomość"
-    assert _split_message(text, limit=2000) == [text]
-
-
-def test_split_message_long():
-    line = "X" * 200
-    text = "\n".join([line] * 15)  # 15 × 200 + 14 newlines = 3014 chars
-    chunks = _split_message(text, limit=1900)
-    assert len(chunks) > 1
-    for chunk in chunks:
-        assert len(chunk) <= 1900
-    assert "\n".join(chunks) == text
-
-
-# ---------------------------------------------------------------------------
-# format_discord_message edge cases
-# ---------------------------------------------------------------------------
-
-def test_no_room_in_added():
+def test_discord_embed_categories_and_fields():
     tz = timezone(timedelta(hours=1))
-    changes = [SyncChange("added", "Fizyka", "Wykład", datetime(2026, 12, 1, 8, 0, tzinfo=tz), room="")]
-    msg = format_discord_message("Anna", "WCY25KX2S1", changes)
-    assert "s. " not in msg
-    assert "➕ Fizyka (Wykład)" in msg
-
-
-def test_weekday_polish_labels():
-    tz = timezone(timedelta(hours=1))
-    # 2026-11-30 is a Monday
-    changes = [SyncChange("added", "X", "Y", datetime(2026, 11, 30, 10, 0, tzinfo=tz))]
-    msg = format_discord_message("T", "GRP", changes)
-    assert "pon." in msg
-
-    # 2026-12-05 is a Saturday
-    changes = [SyncChange("added", "X", "Y", datetime(2026, 12, 5, 10, 0, tzinfo=tz))]
-    msg = format_discord_message("T", "GRP", changes)
-    assert "sob." in msg
+    embeds = format_discord_embeds("ignored label", "WCY25KX2S0", [
+        SyncChange("added", "Matematyka", "Wykład", datetime(2026, 11, 30, 8, 0, tzinfo=tz), room="134", end=datetime(2026, 11, 30, 9, 35, tzinfo=tz)),
+        SyncChange("updated", "Fizyka", "Laboratorium", datetime(2026, 12, 1, 10, 0, tzinfo=tz), room="202", details="sala 10 → 202", end=datetime(2026, 12, 1, 11, 35, tzinfo=tz)),
+        SyncChange("removed", "Chemia", "Ćwiczenia", datetime(2026, 12, 2, 12, 0, tzinfo=tz), room="15", end=datetime(2026, 12, 2, 13, 35, tzinfo=tz)),
+    ])
+    assert len(embeds) == 3
+    assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]
+    assert all(e["title"] == "**WCY25KX2S0**" for e in embeds)
+    assert "DODANIE" in embeds[0]["description"]
+    assert "MODYFIKACJA SALI" in embeds[1]["description"]
+    assert "USUNIĘCIE" in embeds[2]["description"]
+    assert embeds[0]["fields"][0]["value"] == "poniedziałek, 30.11.2026"
+    assert embeds[0]["fields"][1]["value"] == "08:00 – 09:35"
+    assert embeds[1]["fields"][3]["value"] == "202"
+    assert embeds[2]["fields"][3]["value"] == "15"
 
 
 # ---------------------------------------------------------------------------

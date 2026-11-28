@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 from gcal import DryRunCalendarClient
-from models import LessonEvent, ProfileConfig
-from notifier import format_discord_message
+from models import LessonEvent, ProfileConfig, SyncChange
+from notifier import format_discord_embeds
 from state_manager import assign_subject_color, is_sync_due, load_state
 from sync import sync_profile
 
@@ -179,20 +179,20 @@ def test_sync_updates_only_when_source_hash_changes(tmp_path: Path):
     assert "sala 100 → 250" in res2.changes[0].details
 
 
-def test_discord_message_format():
-    from models import SyncChange
-
+def test_discord_embed_format():
     tz = timezone(timedelta(hours=1))
-    msg = format_discord_message(
+    embeds = format_discord_embeds(
         label="Jan",
         grupa_id="WCY25KX2S0",
         changes=[
-            SyncChange("added", "Matematyka", "Wykład", datetime(2026, 11, 30, 8, 0, tzinfo=tz), room="134"),
-            SyncChange("updated", "Fizyka", "Lab", datetime(2026, 12, 1, 10, 0, tzinfo=tz), details="sala 10 → 20"),
-            SyncChange("removed", "Chemia", "Ćw", datetime(2026, 12, 2, 12, 0, tzinfo=tz)),
+            SyncChange("added", "Matematyka", "Wykład", datetime(2026, 11, 30, 8, 0, tzinfo=tz), room="134", end=datetime(2026, 11, 30, 9, 35, tzinfo=tz)),
+            SyncChange("updated", "Fizyka", "Laboratorium", datetime(2026, 12, 1, 10, 0, tzinfo=tz), room="20", details="sala 10 → 20", end=datetime(2026, 12, 1, 11, 35, tzinfo=tz)),
+            SyncChange("removed", "Chemia", "Ćwiczenia", datetime(2026, 12, 2, 12, 0, tzinfo=tz), room="15", end=datetime(2026, 12, 2, 13, 35, tzinfo=tz)),
         ],
     )
-    assert "[Jan | WCY25KX2S0]" in msg
-    assert "➕ Matematyka (Wykład)" in msg
-    assert "✏️ Fizyka (Lab) – zmiana: sala 10 → 20" in msg
-    assert "➖ Chemia (Ćw)" in msg and "usunięto z planu" in msg
+    assert len(embeds) == 3
+    assert all(e["title"] == "**WCY25KX2S0**" for e in embeds)
+    assert "DODANIE" in embeds[0]["description"]
+    assert "MODYFIKACJA SALI" in embeds[1]["description"]
+    assert "USUNIĘCIE" in embeds[2]["description"]
+    assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]

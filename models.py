@@ -89,6 +89,7 @@ class SyncChange:
     start: datetime
     room: str = ""
     details: str = ""
+    end: datetime | None = None
 
 
 @dataclass
