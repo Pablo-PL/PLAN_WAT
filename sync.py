@@ -435,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Do not write state, GCal, or Discord")
     parser.add_argument(
         "--mode",
-        choices=["live", "mock", "fixture"],
+        choices=["planwat", "live", "mock", "fixture"],
         default=None,
         help="Override SCRAPER_MODE (live, mock, fixture)",
     )
