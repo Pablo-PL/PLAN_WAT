@@ -56,6 +56,7 @@ def empty_state(profile_id: str, grupa_id: str) -> dict[str, Any]:
         "deleted_slots": [],
         "events": {},
         "pending_notifications": [],
+        "recent_changes": [],
     }
 
 
@@ -78,6 +79,7 @@ def load_state(
     state.setdefault("deleted_slots", [])
     state.setdefault("events", {})
     state.setdefault("pending_notifications", [])
+    state.setdefault("recent_changes", [])
     return state
 
 
