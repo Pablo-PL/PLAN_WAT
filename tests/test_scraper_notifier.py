@@ -25,7 +25,7 @@ def test_discord_embed_categories_and_fields():
     assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]
     assert all(e["title"] == "WCY25KX2S0" for e in embeds)
     assert "DODANIE" in embeds[0]["description"]
-    assert "ZMIANA SALI" in embeds[1]["title"]
+    assert "ZMIANA SALI" in embeds[1]["description"]
     assert "USUNIĘCIE" in embeds[2]["description"]
     assert embeds[0]["fields"][0]["value"] == "poniedziałek, 30.11.2026"
     assert embeds[0]["fields"][1]["value"] == "08:00 – 09:35"
