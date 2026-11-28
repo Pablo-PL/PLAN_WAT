@@ -8,6 +8,7 @@ from gcal import DryRunCalendarClient
 from models import LessonEvent, ProfileConfig, SyncChange
 from notifier import format_discord_embeds
 from state_manager import assign_subject_color, is_sync_due, load_state
+import sync as sync_module
 from sync import sync_profile
 
 
@@ -196,3 +197,44 @@ def test_discord_embed_format():
     assert "MODYFIKACJA SALI" in embeds[1]["description"]
     assert "USUNIĘCIE" in embeds[2]["description"]
     assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]
+
+
+
+def test_failed_discord_notification_is_retried_from_state(tmp_path: Path, monkeypatch):
+    profile = _make_profile()
+    state_dir = tmp_path / "state"
+    client = DryRunCalendarClient()
+    calls = []
+
+    def failed_delivery(**kwargs):
+        calls.append(kwargs)
+        return False
+
+    monkeypatch.setattr(sync_module, "send_discord_notification", failed_delivery)
+    first = sync_profile(
+        profile=profile,
+        calendar_client=client,
+        scraper_mode="mock",
+        state_dir=state_dir,
+        force=True,
+    )
+    assert first.added == 3
+    state = load_state(profile.id, profile.grupa_id, state_dir=state_dir)
+    assert len(state["pending_notifications"]) == 1
+
+    def successful_delivery(**kwargs):
+        calls.append(kwargs)
+        return True
+
+    monkeypatch.setattr(sync_module, "send_discord_notification", successful_delivery)
+    second = sync_profile(
+        profile=profile,
+        calendar_client=client,
+        scraper_mode="mock",
+        state_dir=state_dir,
+        force=True,
+    )
+    assert second.unchanged == 3
+    state = load_state(profile.id, profile.grupa_id, state_dir=state_dir)
+    assert state["pending_notifications"] == []
+    assert len(calls) == 2
