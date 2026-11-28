@@ -194,7 +194,7 @@ def test_discord_embed_format():
     assert len(embeds) == 3
     assert all(e["title"] == "WCY25KX2S0" for e in embeds)
     assert "DODANIE" in embeds[0]["description"]
-    assert "MODYFIKACJA SALI" in embeds[1]["description"]
+    assert "ZMIANA SALI" in embeds[1]["description"]
     assert "USUNIĘCIE" in embeds[2]["description"]
     assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]
 
