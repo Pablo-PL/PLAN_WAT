@@ -2,8 +2,8 @@ name: Daily WAT Plan to Discord
 
 on:
   schedule:
-    # Retry every 15 minutes across the UTC range covering the morning window in Warsaw.
-    - cron: "*/15 3-5 * * *"
+    # Retry every 5 minutes; daily_plan.py sends once per profile between 05:00 and 06:59 Warsaw time.
+    - cron: "*/5 3-5 * * *"
   workflow_dispatch:
     inputs:
       profile:
