@@ -28,5 +28,11 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q .
 
-      - name: Run test suite
-        run: pytest -q tests test_daily_plan.py test_planwat_parser.py
+      - name: Run pytest suite
+        run: pytest -q
+
+      - name: Run daily report smoke checks
+        run: python test_daily_plan.py
+
+      - name: Run PlanWAT parser smoke checks
+        run: python test_planwat_parser.py
