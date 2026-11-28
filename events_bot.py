@@ -68,6 +68,8 @@ def parse_event_fields(name: str, subject: str, block_text: str, date_text: str)
         raise ValueError("Nazwa wydarzenia i przedmiot są wymagane.")
     if not re.fullmatch(r"[1-7]", block_text):
         raise ValueError("Blok musi być liczbą od 1 do 7.")
+    if not re.fullmatch(r"\\d{2}\\.\\d{2}\\.\\d{4}", date_text):
+        raise ValueError("Data musi mieć format DD.MM.YYYY.")
     try:
         event_date = datetime.strptime(date_text, "%d.%m.%Y").date()
     except ValueError as exc:
@@ -255,13 +257,15 @@ class KX2EventsBot(commands.Bot):
         await self.process_commands(message)
 
 
-bot = KX2EventsBot()
+bot: KX2EventsBot | None = None
 
 
 @tasks.loop(minutes=1)
 async def reminder_loop() -> None:
+    if bot is None:
+        return
     now = datetime.now(TIMEZONE)
-    if now.hour != 8 or now.minute != 0:
+    if now.hour < 8:
         return
     channel = bot.get_channel(REMINDERS_CHANNEL_ID)
     if channel is None:
@@ -285,9 +289,13 @@ async def reminder_loop() -> None:
 
 @reminder_loop.before_loop
 async def before_reminders() -> None:
-    await bot.wait_until_ready()
+    if bot is not None:
+        await bot.wait_until_ready()
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    if not BOT_TOKEN or not EVENTS_CHANNEL_ID or not REMINDERS_CHANNEL_ID:
+        raise SystemExit("Ustaw DISCORD_BOT_TOKEN, DISCORD_EVENTS_CHANNEL_ID i DISCORD_REMINDERS_CHANNEL_ID.")
+    bot = KX2EventsBot()
     bot.run(BOT_TOKEN)
