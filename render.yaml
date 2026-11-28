@@ -1,0 +1,25 @@
+services:
+  - type: worker
+    name: kx2-wydarzenia
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: GOOGLE_TOKEN_JSON_PAWEL
+        sync: false
+      - key: DISCORD_EVENTS_CHANNEL_ID
+        value: "1576186624742658128"
+      - key: DISCORD_REMINDERS_CHANNEL_ID
+        value: "1576189127018283038"
+      - key: DISCORD_EVENTS_PROFILE_ID
+        value: pawel
+      - key: DISCORD_EVENTS_STATE_PATH
+        value: /data/discord_events.json
+    disk:
+      name: kx2-events-state
+      mountPath: /data
+      sizeGB: 1
