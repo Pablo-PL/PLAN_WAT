@@ -1,7 +1,7 @@
 {
   "profile_id": "pawel",
   "grupa_id": "WCY25KX2S0",
-  "last_successful_sync": "2026-11-28T09:54:49.273275+00:00",
+  "last_successful_sync": "2026-11-28T19:43:39.190936+00:00",
   "subject_colors": {
     "Szkolenie strzeleckie": "1",
     "Wychowanie fizyczne": "2",
@@ -2938,5 +2938,7 @@
       "room": "19 36",
       "teacher": ""
     }
-  }
+  },
+  "pending_notifications": [],
+  "recent_changes": []
 }
