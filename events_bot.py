@@ -23,9 +23,9 @@ CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 TIMEZONE = ZoneInfo(CONFIG.get("timezone", "Europe/Warsaw"))
 STATE_PATH = Path(os.getenv("DISCORD_EVENTS_STATE_PATH", ROOT / "state" / "discord_events.json"))
 PROFILE_ID = os.getenv("DISCORD_EVENTS_PROFILE_ID", "pawel")
-EVENTS_CHANNEL_ID = int(os.environ["DISCORD_EVENTS_CHANNEL_ID"])
-REMINDERS_CHANNEL_ID = int(os.environ["DISCORD_REMINDERS_CHANNEL_ID"])
-BOT_TOKEN = os.environ["DISCORD_BOT_TOKEN"]
+EVENTS_CHANNEL_ID = int(os.getenv("DISCORD_EVENTS_CHANNEL_ID", "0"))
+REMINDERS_CHANNEL_ID = int(os.getenv("DISCORD_REMINDERS_CHANNEL_ID", "0"))
+BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")
 
 # WAT timetable blocks. The fourth-to-fifth break is intentionally longer.
 BLOCKS: dict[int, tuple[time, time]] = {
