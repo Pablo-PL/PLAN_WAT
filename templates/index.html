@@ -186,6 +186,32 @@
       </div>
 
       <div class="card">
+        <h3 style="margin-top: 0;">Ostatnie zmiany w planie</h3>
+        {% if state.recent_changes %}
+          <ul class="colors">
+            {% for change in state.recent_changes|reverse %}
+              <li style="display: block;">
+                <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+                  <strong>{{ change.subject }} · {{ change.lesson_type }}</strong>
+                  <span>
+                    {% if change.kind == "added" %}🟢 Dodano
+                    {% elif change.kind == "removed" %}🔴 Usunięto
+                    {% else %}🟠 Zmieniono{% endif %}
+                  </span>
+                </div>
+                <div class="stat-label">
+                  {{ change.start[:16].replace("T", " ") }} · sala {{ change.room or "—" }}
+                  {% if change.details %} · {{ change.details }}{% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="sub" style="margin: 0;">Historia pojawi się po wykryciu pierwszych zmian.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
         <h3 style="margin-top: 0;">Przypisane kolory przedmiotów (Google colorId 1–11)</h3>
         {% if state.subject_colors %}
           <ul class="colors">
