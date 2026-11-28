@@ -78,3 +78,33 @@ GitHub Actions uruchamia te kontrole automatycznie dla pull requestów i zmian n
 ## Dopasowanie parsera (`scraper.py`) do zmian na stronie WAT
 
 Funkcja `parse_wat_html` w `scraper.py` jest odizolowana od reszty logiki. Po pobraniu rzeczywistego HTML strony `https://planzajec.wcy.wat.edu.pl/pl/rozklad?grupa_id=WCY25KX2S0` wystarczy w razie potrzeby dostosować selektory CSS w `_parse_html_blocks` lub wzorzec JSON w `_parse_embedded_json`.
+
+## Bot Discord KX2_WYDARZENIA
+
+Bot obsługuje komendy na kanale `#wydarzenia` i wysyła przypomnienia na `#przypomnienia_kx2`. Korzysta z profilu Google Calendar wskazanego przez `DISCORD_EVENTS_PROFILE_ID` (domyślnie `pawel`). Wydarzenia są oznaczane prywatnym znacznikiem `kx2_discord_events_v1`; operacje zmiany i usuwania są ograniczone do identyfikatorów zapisanych w osobnym pliku `state/discord_events.json`. Plik `state/pawel.json` nie jest używany ani modyfikowany przez bota.
+
+### Komendy
+
+Wiadomości wpisuj na skonfigurowanym kanale wydarzeń:
+
+```text
+dodaj / Egzamin z matematyki / Matematyka / 3 / 15.12.2026
+usuń / Egzamin z matematyki
+zmień / Egzamin z matematyki / Kolokwium z matematyki / Matematyka / 2 / 16.12.2026
+lista
+pomoc
+```
+
+Data ma dokładny format `DD.MM.YYYY`. Bloki: 1 (08:00–09:35), 2 (09:50–11:25), 3 (11:40–13:15), 4 (13:30–15:05), 5 (16:00–17:35), 6 (17:50–19:25), 7 (19:40–21:15). Przypomnienia są wysyłane o 08:00 czasu `Europe/Warsaw`, 7, 3 i 1 dzień przed wydarzeniem.
+
+### Konfiguracja i uruchomienie
+
+1. W Discord Developer Portal włącz **Message Content Intent** dla bota.
+2. Zaproś bota na serwer z uprawnieniami View Channels, Read Message History i Send Messages dla obu kanałów.
+3. Ustaw zmienne środowiskowe: `DISCORD_BOT_TOKEN`, `DISCORD_EVENTS_CHANNEL_ID`, `DISCORD_REMINDERS_CHANNEL_ID`. Opcjonalnie ustaw `DISCORD_EVENTS_PROFILE_ID` (domyślnie `pawel`) oraz `DISCORD_EVENTS_STATE_PATH`.
+4. Skonfiguruj Google Calendar credentials zgodnie z sekcją powyżej.
+5. Uruchom `pip install -r requirements.txt`, a następnie `python events_bot.py`.
+
+Bot wymaga stale działającego procesu z połączeniem Discord Gateway. Można go uruchomić w kontenerze z `Dockerfile`; katalog zawierający `state/discord_events.json` musi być podłączony jako trwały wolumen, ponieważ bez niego stan przypomnień zostanie utracony po odtworzeniu kontenera. Nie uruchamiaj wielu instancji bota równocześnie na tym samym pliku stanu.
+
+Testy logiki bota: `pytest -q tests/test_events_bot.py`.
