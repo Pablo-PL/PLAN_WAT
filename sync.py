@@ -282,6 +282,21 @@ def sync_profile(
     if not dry_run:
         state["last_successful_sync"] = current_time.isoformat()
 
+    if result.changes and not dry_run:
+        history = state.setdefault("recent_changes", [])
+        for change in result.changes:
+            history.append({
+                "kind": change.kind,
+                "subject": change.subject,
+                "lesson_type": change.lesson_type,
+                "start": change.start.isoformat(),
+                "end": change.end.isoformat() if change.end else None,
+                "room": change.room,
+                "details": change.details,
+                "recorded_at": current_time.isoformat(),
+            })
+        state["recent_changes"] = history[-50:]
+
     if result.changes and dry_run:
         send_discord_notification(
             label=profile.label,
