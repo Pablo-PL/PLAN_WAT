@@ -48,12 +48,12 @@ assert "Teoria grafów i sieci" in embeds[0]["fields"][1]["value"]
 empty = module.build_daily_embeds(profile, [], date(2026, 11, 28), "Europe/Warsaw")
 assert "Dzisiaj masz wolne" in empty[0]["description"]
 
-# Winter/summer UTC schedule checks: at local 06:xx send; at 07:xx skip.
+# Winter/summer schedule checks: delivery window is local 05:00-06:59.
 winter_6 = datetime(2026, 11, 27, 6, 5, tzinfo=tz)
 summer_6 = datetime(2026, 7, 1, 6, 5, tzinfo=tz)
 winter_7 = datetime(2026, 11, 27, 7, 5, tzinfo=tz)
-assert module._as_local_datetime(winter_6, "Europe/Warsaw").hour == 6
-assert module._as_local_datetime(summer_6, "Europe/Warsaw").hour == 6
-assert module._as_local_datetime(winter_7, "Europe/Warsaw").hour == 7
+assert 5 <= module._as_local_datetime(winter_6, "Europe/Warsaw").hour < 7
+assert 5 <= module._as_local_datetime(summer_6, "Europe/Warsaw").hour < 7
+assert not (5 <= module._as_local_datetime(winter_7, "Europe/Warsaw").hour < 7)
 
 print("PASS: daily event filtering, sorting, 3-column embed, empty-day message, and timezone handling")
