@@ -46,7 +46,7 @@ def format_discord_embeds(label: str, grupa_id: str, changes: list[SyncChange]) 
         if change.kind == "updated" and change.details and "sala " not in change.details.lower():
             fields.append({"name": "Szczegóły", "value": change.details[:1024], "inline": False})
         embeds.append({
-            "title": f"**{grupa_id}**",
+            "title": grupa_id,
             "description": f"{marker} **{category}**",
             "color": color,
             "fields": fields,
