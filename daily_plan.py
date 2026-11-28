@@ -18,7 +18,8 @@ from scraper import fetch_schedule
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "config.json"
 DISCORD_COLOR = 0x5865F2
 DISCORD_FIELD_LIMIT = 1024
-DISCORD_MAX_EMBEDS_PER_MESSAGE = 1  # keep the combined embed payload below Discord's 6000-char limit
+DISCORD_MAX_EMBEDS_PER_MESSAGE = 1  # keep each Discord message within embed limits
+DEFAULT_SENT_STATE = Path(__file__).resolve().parent / "state" / "daily_plan_sent.json"
 
 POLISH_DAYS = (
     "poniedziałek",
@@ -255,6 +256,7 @@ def run_daily_plan(
     target_day: date | None = None,
     webhook_url: str | None = None,
     now: datetime | None = None,
+    sent_state_path: Path = DEFAULT_SENT_STATE,
 ) -> int:
     timezone_name, profiles = _load_config(config_path)
     tz = ZoneInfo(timezone_name)
@@ -276,6 +278,9 @@ def run_daily_plan(
         return 0
 
     target = target_day or local_now.date()
+    sent_state: dict[str, Any] = {}
+    if sent_state_path.is_file():
+        sent_state = json.loads(sent_state_path.read_text(encoding="utf-8"))
     active_webhook = webhook_url or os.getenv("DISCORD_DAILY_WEBHOOK_URL", "").strip()
     if not dry_run and not active_webhook:
         raise RuntimeError(
@@ -283,6 +288,10 @@ def run_daily_plan(
         )
 
     for profile in selected:
+        profile_id_value = str(profile.get("id", ""))
+        if not force and sent_state.get(profile_id_value) == target.isoformat():
+            print(f"[SKIP] Raport dla {profile_id_value} został już wysłany {target.isoformat()}.")
+            continue
         profile_group = str(profile.get("grupa_id", "")).strip()
         if not profile_group:
             raise ValueError(f"Profil '{profile.get('id', '?')}' nie ma grupa_id.")
@@ -305,6 +314,10 @@ def run_daily_plan(
             f"{target.isoformat()}, zajęć={len(daily_events)}"
         )
         send_embeds(active_webhook, embeds, dry_run=dry_run)
+        if not dry_run and not force:
+            sent_state[profile_id_value] = target.isoformat()
+            sent_state_path.parent.mkdir(parents=True, exist_ok=True)
+            sent_state_path.write_text(json.dumps(sent_state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     return 0
 
