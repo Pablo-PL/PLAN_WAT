@@ -54,8 +54,9 @@ def format_discord_embeds(label: str, grupa_id: str, changes: list[SyncChange]) 
         if change.details:
             fields.append({"name": "Co się zmieniło", "value": change.details[:1024], "inline": False})
         embed: dict[str, Any] = {
-            "title": f"{marker} {category}",
-            "description": f"**{label}** · grupa **{grupa_id}**",
+            "title": grupa_id,
+            "description": f"{marker} **{category}**",
+            "author": {"name": label},
             "color": color,
             "fields": fields,
             "footer": {"text": "WAT · automatyczna synchronizacja planu"},
