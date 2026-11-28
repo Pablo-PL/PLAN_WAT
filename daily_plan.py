@@ -260,13 +260,9 @@ def run_daily_plan(
     tz = ZoneInfo(timezone_name)
     local_now = _as_local_datetime(now or datetime.now(tz), timezone_name)
 
-    # GitHub Actions cron is UTC. The workflow triggers at 04:00 and 05:00 UTC;
-    # this guard makes exactly one of those runs send at 06:00 Europe/Warsaw.
-    if not force and local_now.hour != 6:
-        print(
-            f"[SKIP] Lokalny czas to {local_now:%H:%M} ({timezone_name}); "
-            "raport jest wysyłany o 06:00."
-        )
+    # GitHub Actions can delay scheduled runs; allow retries during the morning window.
+    if not force and not (5 <= local_now.hour < 7):
+        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 05:00-06:59.")
         return 0
 
     selected = [
