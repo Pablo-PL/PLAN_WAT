@@ -134,6 +134,10 @@
             <div class="stat-label">Ręcznie usunięte terminy</div>
             <div class="stat-val">{{ state.deleted_slots|length }}</div>
           </div>
+          <div>
+            <div class="stat-label">Powiadomienia oczekujące</div>
+            <div class="stat-val">{{ state.pending_notifications|length }}</div>
+          </div>
         </div>
         <div style="margin-top: 0.75rem;">
           <div class="stat-label">Google Calendar ID</div>
@@ -162,7 +166,8 @@
           <label>
             Źródło:
             <select name="scraper_mode">
-              <option value="live">Live (strona WAT)</option>
+              <option value="planwat" selected>PlanWAT (zalecane)</option>
+              <option value="live">Live (stara strona WAT)</option>
               <option value="fixture">Fixture (JSON)</option>
               <option value="mock">Mock (dane testowe)</option>
             </select>
