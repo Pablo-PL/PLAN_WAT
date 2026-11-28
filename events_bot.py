@@ -68,7 +68,7 @@ def parse_event_fields(name: str, subject: str, block_text: str, date_text: str)
         raise ValueError("Nazwa wydarzenia i przedmiot są wymagane.")
     if not re.fullmatch(r"[1-7]", block_text):
         raise ValueError("Blok musi być liczbą od 1 do 7.")
-    if not re.fullmatch(r"\\d{2}\\.\\d{2}\\.\\d{4}", date_text):
+    if not re.fullmatch(r"[0-9]{2}[.][0-9]{2}[.][0-9]{4}", date_text):
         raise ValueError("Data musi mieć format DD.MM.YYYY.")
     try:
         event_date = datetime.strptime(date_text, "%d.%m.%Y").date()
