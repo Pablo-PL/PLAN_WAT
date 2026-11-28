@@ -6,10 +6,10 @@ Automatyczna synchronizacja planu zajęć WAT (`https://planzajec.wcy.wat.edu.pl
 
 - `config.json` – konfiguracja profili (`id`, `label`, `grupa_id`, `calendar_id`, `interval_hours`, `enabled`) bez sekretów.
 - `models.py` – modele danych (`LessonEvent`, `ProfileConfig`, `SyncChange`, `ProfileSyncResult`) oraz obliczanie `slot_key` i `source_hash`.
-- `scraper.py` – pobieranie i parsowanie planu WAT (`live`, `fixture`, `mock`).
+- `scraper.py` – pobieranie i parsowanie planu WAT (`planwat` – zalecane źródło, `live`, `fixture`, `mock`).
 - `gcal.py` – bezpośredni klient Google Calendar API v3 (`list`, `insert`, `patch`, `delete`) + `DryRunCalendarClient`.
-- `state_manager.py` – zarządzanie plikami `state/<profil>.json` (`subject_colors`, `deleted_slots`, `events`, `last_successful_sync`).
-- `notifier.py` – zwięzłe powiadomienia na Discordzie (wysyłane wyłącznie przy zmianach).
+- `state_manager.py` – atomowy zapis plików `state/<profil>.json` (`subject_colors`, `deleted_slots`, `events`, `pending_notifications`, `last_successful_sync`).
+- `notifier.py` – kolorowe embedy Discorda, ograniczone ponawianie błędnych wysyłek i kontrola limitów webhooka.
 - `sync.py` – główna logika synchronizacji oraz CLI.
 - `app.py` – lekki panel webowy (Flask) do wyboru profilu, podglądu stanu, zmiany `interval_hours` i wymuszania synchronizacji.
 - `.github/workflows/sync.yml` – harmonogram GitHub Actions (tick co godzinę + `workflow_dispatch`, automatyczny commit i push do `state/`).
@@ -61,8 +61,19 @@ W repozytorium GitHub przejdź do **Settings → Secrets and variables → Actio
 ## Testy
 
 ```bash
-pytest
+python -m compileall -q .
+pytest -q
 ```
+
+GitHub Actions uruchamia te kontrole automatycznie dla pull requestów i zmian na gałęziach `main` oraz `improve/**`.
+
+## Powiadomienia Discord i odzyskiwanie po błędach
+
+- Każda zmiana planu tworzy osobny embed; profil jest pokazany jako autor, a szczegóły modyfikacji są wyświetlane również przy zmianie sali.
+- Wysyłki są dzielone na paczki po maksymalnie 10 embedów i ponawiane przy błędach przejściowych / HTTP 429.
+- Zmiany oczekujące na Discord są zapisywane w `pending_notifications` przed próbą wysyłki. Nieudana wysyłka pozostaje w stanie i jest ponawiana przy następnym uruchomieniu synchronizacji.
+- To mechanizm *at-least-once*: webhook Discorda nie zapewnia klucza idempotencji, więc w przypadku timeoutu po przyjęciu wiadomości przez Discord możliwy jest duplikat przy ponowieniu.
+- Workflow synchronizacji i raportu dziennego używają wspólnej blokady, aby nie nadpisywać sobie równoległych zmian w katalogu `state/`.
 
 ## Dopasowanie parsera (`scraper.py`) do zmian na stronie WAT
 

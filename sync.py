@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -279,16 +281,95 @@ def sync_profile(
 
     if not dry_run:
         state["last_successful_sync"] = current_time.isoformat()
-        save_state(state, state_dir=state_dir)
 
-    if result.changes:
+    if result.changes and not dry_run:
+        history = state.setdefault("recent_changes", [])
+        for change in result.changes:
+            history.append({
+                "kind": change.kind,
+                "subject": change.subject,
+                "lesson_type": change.lesson_type,
+                "start": change.start.isoformat(),
+                "end": change.end.isoformat() if change.end else None,
+                "room": change.room,
+                "details": change.details,
+                "recorded_at": current_time.isoformat(),
+            })
+        state["recent_changes"] = history[-50:]
+
+    if result.changes and dry_run:
         send_discord_notification(
             label=profile.label,
             grupa_id=profile.grupa_id,
             changes=result.changes,
             webhook_url=webhook_url,
-            dry_run=dry_run,
+            dry_run=True,
         )
+        return result
+
+    # Persist notifications before attempting delivery. A later run retries any
+    # undelivered batch instead of silently losing it after Calendar was updated.
+    if result.changes and not dry_run:
+        serialized_changes = [
+            {
+                "kind": change.kind,
+                "subject": change.subject,
+                "lesson_type": change.lesson_type,
+                "start": change.start.isoformat(),
+                "end": change.end.isoformat() if change.end else None,
+                "room": change.room,
+                "details": change.details,
+            }
+            for change in result.changes
+        ]
+        fingerprint_source = json.dumps(
+            {"profile": profile.id, "changes": serialized_changes},
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        notification_id = hashlib.sha256(fingerprint_source.encode("utf-8")).hexdigest()
+        pending = state.setdefault("pending_notifications", [])
+        if not any(item.get("id") == notification_id for item in pending):
+            pending.append({
+                "id": notification_id,
+                "label": profile.label,
+                "grupa_id": profile.grupa_id,
+                "changes": serialized_changes,
+            })
+
+    if not dry_run:
+        save_state(state, state_dir=state_dir)
+
+        # Delivery is at-least-once: failed batches remain in state for the next run.
+        # Discord webhooks do not offer an idempotency key, so an ambiguous network
+        # timeout can still result in a duplicate if Discord accepted the request.
+        pending = state.setdefault("pending_notifications", [])
+        for item in list(pending):
+            try:
+                pending_changes = [
+                    SyncChange(
+                        kind=raw["kind"],
+                        subject=raw["subject"],
+                        lesson_type=raw["lesson_type"],
+                        start=datetime.fromisoformat(raw["start"]),
+                        end=datetime.fromisoformat(raw["end"]) if raw.get("end") else None,
+                        room=raw.get("room", ""),
+                        details=raw.get("details", ""),
+                    )
+                    for raw in item.get("changes", [])
+                ]
+                delivered = send_discord_notification(
+                    label=item.get("label", profile.label),
+                    grupa_id=item.get("grupa_id", profile.grupa_id),
+                    changes=pending_changes,
+                    webhook_url=webhook_url,
+                )
+            except Exception as exc:  # noqa: BLE001 - keep the outbox for the next run
+                print(f"[WARN] Discord notification {item.get('id', '?')} remains pending: {type(exc).__name__}")
+                delivered = False
+            if delivered:
+                pending.remove(item)
+                save_state(state, state_dir=state_dir)
 
     return result
 
@@ -354,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Do not write state, GCal, or Discord")
     parser.add_argument(
         "--mode",
-        choices=["live", "mock", "fixture"],
+        choices=["planwat", "live", "mock", "fixture"],
         default=None,
         help="Override SCRAPER_MODE (live, mock, fixture)",
     )

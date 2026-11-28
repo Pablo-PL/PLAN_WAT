@@ -14,7 +14,7 @@ from state_manager import (
 from sync import run_sync_all
 
 app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "wat-calendar-local-dev-key")
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
 
 @app.route("/", methods=["GET"])
@@ -61,7 +61,11 @@ def update_settings(profile_id: str):
 @app.route("/profile/<profile_id>/sync", methods=["POST"])
 def trigger_sync(profile_id: str):
     dry_run = request.form.get("dry_run") == "on"
-    scraper_mode = request.form.get("scraper_mode") or None
+    scraper_mode = request.form.get("scraper_mode") or "planwat"
+
+    if scraper_mode in {"mock", "fixture"} and not dry_run:
+        flash("Tryby Mock i Fixture są dostępne wyłącznie w Dry run, aby nie nadpisywać prawdziwego kalendarza danymi testowymi.", "error")
+        return redirect(url_for("index", profile=profile_id))
 
     results = run_sync_all(
         config_path=DEFAULT_CONFIG_PATH,

@@ -29,6 +29,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: wat-state-repository
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -45,37 +49,31 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Check secrets presence
-        env:
-          GOOGLE_TOKEN_JSON_PAWEL: ${{ secrets.GOOGLE_TOKEN_JSON_PAWEL }}
-          GOOGLE_TOKEN_JSON: ${{ secrets.GOOGLE_TOKEN_JSON }}
-        run: |
-          echo "GOOGLE_TOKEN_JSON_PAWEL set: $([[ -n \"$GOOGLE_TOKEN_JSON_PAWEL\" ]] && echo YES || echo NO)"
-          echo "GOOGLE_TOKEN_JSON set:       $([[ -n \"$GOOGLE_TOKEN_JSON\" ]] && echo YES || echo NO)"
-          echo "First char PAWEL: $(echo -n "$GOOGLE_TOKEN_JSON_PAWEL" | head -c 1)"
-
       - name: Send Discord preview
         if: ${{ inputs.test_discord == true }}
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           python - <<'PY'
-          from datetime import datetime, timedelta, timezone
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
           from models import SyncChange
           from notifier import send_discord_notification
 
-          tz = timezone(timedelta(hours=1))
+          tz = ZoneInfo("Europe/Warsaw")
           base = datetime.now(tz).replace(hour=8, minute=0, second=0, microsecond=0)
           changes = [
               SyncChange("added", "PRZYKŁADOWY: Matematyka", "Wykład", base, room="134", end=base + timedelta(minutes=90)),
               SyncChange("updated", "PRZYKŁADOWY: Fizyka", "Laboratorium", base + timedelta(days=1, hours=2), room="202", details="sala 10 → 202", end=base + timedelta(days=1, hours=3, minutes=35)),
               SyncChange("removed", "PRZYKŁADOWY: Chemia", "Ćwiczenia", base + timedelta(days=2, hours=4), room="15", end=base + timedelta(days=2, hours=5, minutes=35)),
           ]
-          send_discord_notification(
+          sent = send_discord_notification(
               label="PODGLĄD TESTOWY",
               grupa_id="WCY25KX2S0",
               changes=changes,
           )
+          if not sent:
+              raise SystemExit("Discord preview was not delivered; check webhook and Actions logs.")
           print("Discord preview sent.")
           PY
 

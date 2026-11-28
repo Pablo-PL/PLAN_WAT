@@ -25,7 +25,7 @@ def test_discord_embed_categories_and_fields():
     assert [e["color"] for e in embeds] == [0x00C853, 0xFF9800, 0xF44336]
     assert all(e["title"] == "WCY25KX2S0" for e in embeds)
     assert "DODANIE" in embeds[0]["description"]
-    assert "MODYFIKACJA SALI" in embeds[1]["description"]
+    assert "ZMIANA SALI" in embeds[1]["description"]
     assert "USUNIĘCIE" in embeds[2]["description"]
     assert embeds[0]["fields"][0]["value"] == "poniedziałek, 30.11.2026"
     assert embeds[0]["fields"][1]["value"] == "08:00 – 09:35"
@@ -98,3 +98,23 @@ def test_slot_key_differs_by_group():
         end=datetime(2026, 12, 1, 9, 35, tzinfo=tz),
     )
     assert ev.compute_slot_key("GRP_A") != ev.compute_slot_key("GRP_B")
+
+
+
+def test_discord_embed_shows_profile_and_full_update_details():
+    tz = timezone(timedelta(hours=1))
+    change = SyncChange(
+        "updated",
+        "Fizyka",
+        "Laboratorium",
+        datetime(2026, 12, 1, 10, 0, tzinfo=tz),
+        room="202",
+        details="sala 10 → 202, prowadzący dr A → dr B",
+        end=datetime(2026, 12, 1, 11, 35, tzinfo=tz),
+    )
+    embed = format_discord_embeds("Paweł", "WCY25KX2S0", [change])[0]
+    assert embed["title"] == "WCY25KX2S0"
+    assert embed["author"]["name"] == "Paweł"
+    details = next(field for field in embed["fields"] if field["name"] == "Co się zmieniło")
+    assert "sala 10 → 202" in details["value"]
+    assert "prowadzący dr A → dr B" in details["value"]

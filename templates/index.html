@@ -134,6 +134,10 @@
             <div class="stat-label">Ręcznie usunięte terminy</div>
             <div class="stat-val">{{ state.deleted_slots|length }}</div>
           </div>
+          <div>
+            <div class="stat-label">Powiadomienia oczekujące</div>
+            <div class="stat-val">{{ state.pending_notifications|length }}</div>
+          </div>
         </div>
         <div style="margin-top: 0.75rem;">
           <div class="stat-label">Google Calendar ID</div>
@@ -162,7 +166,8 @@
           <label>
             Źródło:
             <select name="scraper_mode">
-              <option value="live">Live (strona WAT)</option>
+              <option value="planwat" selected>PlanWAT (zalecane)</option>
+              <option value="live">Live (stara strona WAT)</option>
               <option value="fixture">Fixture (JSON)</option>
               <option value="mock">Mock (dane testowe)</option>
             </select>
@@ -177,6 +182,32 @@
           <form style="margin-top: 0.75rem;" method="post" action="{{ url_for('clear_deleted_slots', profile_id=selected_profile.id) }}">
             <button type="submit" class="secondary">Odblokuj ręcznie usunięte terminy ({{ state.deleted_slots|length }})</button>
           </form>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top: 0;">Ostatnie zmiany w planie</h3>
+        {% if state.recent_changes %}
+          <ul class="colors">
+            {% for change in state.recent_changes|reverse %}
+              <li style="display: block;">
+                <div style="display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+                  <strong>{{ change.subject }} · {{ change.lesson_type }}</strong>
+                  <span>
+                    {% if change.kind == "added" %}🟢 Dodano
+                    {% elif change.kind == "removed" %}🔴 Usunięto
+                    {% else %}🟠 Zmieniono{% endif %}
+                  </span>
+                </div>
+                <div class="stat-label">
+                  {{ change.start[:16].replace("T", " ") }} · sala {{ change.room or "—" }}
+                  {% if change.details %} · {{ change.details }}{% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="sub" style="margin: 0;">Historia pojawi się po wykryciu pierwszych zmian.</p>
         {% endif %}
       </div>
 

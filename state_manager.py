@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +55,8 @@ def empty_state(profile_id: str, grupa_id: str) -> dict[str, Any]:
         "subject_colors": {},
         "deleted_slots": [],
         "events": {},
+        "pending_notifications": [],
+        "recent_changes": [],
     }
 
 
@@ -74,6 +78,8 @@ def load_state(
     state.setdefault("subject_colors", {})
     state.setdefault("deleted_slots", [])
     state.setdefault("events", {})
+    state.setdefault("pending_notifications", [])
+    state.setdefault("recent_changes", [])
     return state
 
 
@@ -84,7 +90,20 @@ def save_state(
     """Write profile state atomically to state/<profile_id>.json."""
     state_dir.mkdir(parents=True, exist_ok=True)
     path = get_state_path(state["profile_id"], state_dir)
-    path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    payload = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=state_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_name, path)
+    except Exception:
+        try:
+            os.unlink(temporary_name)
+        except FileNotFoundError:
+            pass
+        raise
     return path
 
 
