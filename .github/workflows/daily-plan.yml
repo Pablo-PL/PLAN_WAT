@@ -2,9 +2,8 @@ name: Daily WAT Plan to Discord
 
 on:
   schedule:
-    # Europe/Warsaw is UTC+1 in winter and UTC+2 in summer.
-    # The Python script sends only when the local time is 06:xx.
-    - cron: "0 4,5 * * *"
+    # Retry every 15 minutes across the UTC range covering the morning window in Warsaw.
+    - cron: "*/15 3-5 * * *"
   workflow_dispatch:
     inputs:
       profile:
@@ -18,7 +17,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: daily-wat-plan
