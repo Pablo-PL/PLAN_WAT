@@ -14,7 +14,7 @@ from state_manager import (
 from sync import run_sync_all
 
 app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "wat-calendar-local-dev-key")
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
 
 @app.route("/", methods=["GET"])
