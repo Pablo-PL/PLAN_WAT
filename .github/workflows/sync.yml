@@ -30,7 +30,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sync-wat-state
+  group: wat-state-repository
   cancel-in-progress: false
 
 jobs:
