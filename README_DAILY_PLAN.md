@@ -12,9 +12,7 @@ Ten dodatek jest niezależny od `sync.py` i istniejącego webhooka powiadomień 
 
 ## Harmonogram
 
-Raport wysyła się codziennie o 06:00 czasu `Europe/Warsaw`.
-
-GitHub Actions interpretuje cron w UTC, dlatego workflow uruchamia się o 04:00 i 05:00 UTC. Skrypt sprawdza lokalny czas i wysyła wiadomość tylko podczas lokalnej godziny 06:xx. Dzięki temu działa zarówno w czasie letnim, jak i zimowym. Drugie uruchomienie kończy się komunikatem `[SKIP]`.
+Raport jest wysyłany raz dziennie w oknie 05:00-06:59 czasu `Europe/Warsaw`. GitHub Actions ponawia próbę co 15 minut w przedziale UTC obejmującym to okno zarówno zimą, jak i latem. Po udanej wysyłce data jest zapisywana w `state/daily_plan_sent.json`, aby kolejne uruchomienia nie wysyłały duplikatu. GitHub Actions może opóźnić harmonogram, więc konkretnej minuty nie da się zagwarantować, ale ponawianie prób zwiększa szansę dostarczenia przed 07:00.
 
 ## Wygląd wiadomości
 
