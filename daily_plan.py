@@ -279,10 +279,11 @@ def run_daily_plan(
     tz = ZoneInfo(timezone_name)
     local_now = _as_local_datetime(now or datetime.now(tz), timezone_name)
 
-    # Retry from 14:00 until 05:59 the following morning (Europe/Warsaw).
-    in_delivery_window = local_now.hour >= 14 or local_now.hour < 6
+    # Send tomorrow's plan from 18:00 onward; after midnight, keep retrying
+    # the same calendar day's report until 05:59 (Europe/Warsaw).
+    in_delivery_window = local_now.hour >= 18 or local_now.hour < 6
     if not force and not in_delivery_window:
-        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 14:00-06:00.")
+        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 18:00-06:00.")
         return 0
 
     selected = [
@@ -295,7 +296,7 @@ def run_daily_plan(
         print("[INFO] Brak aktywnych profili do wysłania.")
         return 0
 
-    target = target_day or (local_now.date() + timedelta(days=1) if local_now.hour >= 14 else local_now.date())
+    target = target_day or (local_now.date() + timedelta(days=1) if local_now.hour >= 18 else local_now.date())
     sent_state: dict[str, Any] = {}
     if sent_state_path.is_file():
         sent_state = json.loads(sent_state_path.read_text(encoding="utf-8"))
@@ -347,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--profile", help="Wyślij plan tylko dla jednego profilu.")
     parser.add_argument("--dry-run", action="store_true", help="Pokaż raport bez wysyłania webhooka.")
-    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę okna 14:00-06:00 (np. ręczne uruchomienie).")
+    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę okna 18:00-06:00 (np. ręczne uruchomienie).")
     parser.add_argument("--date", type=date.fromisoformat, help="Data raportu YYYY-MM-DD (testy).")
     args = parser.parse_args(argv)
 
