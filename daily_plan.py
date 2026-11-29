@@ -207,29 +207,57 @@ def send_embeds(webhook_url: str, embeds: list[dict[str, Any]], dry_run: bool = 
     ]
 
     for payload_embeds in payload_groups:
-        response = session.post(
-            webhook_url,
-            json={
-                "embeds": payload_embeds,
-                "allowed_mentions": {"parse": []},
-            },
-            timeout=20,
-        )
-        if response.status_code == 429:
+        payload = {
+            "embeds": payload_embeds,
+            "allowed_mentions": {"parse": []},
+        }
+        # wait=true asks Discord to return the created message object rather
+        # than only acknowledging the webhook request with HTTP 204.
+        last_error: Exception | None = None
+        for attempt in range(1, 5):
             try:
-                retry_after = float(response.json().get("retry_after", 1))
-            except (ValueError, TypeError, json.JSONDecodeError):
-                retry_after = 1.0
-            time.sleep(min(max(retry_after, 0.5), 10.0))
-            response = session.post(
-                webhook_url,
-                json={
-                    "embeds": payload_embeds,
-                    "allowed_mentions": {"parse": []},
-                },
-                timeout=20,
-            )
-        response.raise_for_status()
+                response = session.post(
+                    webhook_url,
+                    params={"wait": "true"},
+                    json=payload,
+                    timeout=(10, 30),
+                )
+                if response.status_code == 429:
+                    try:
+                        retry_after = float(response.json().get("retry_after", 1))
+                    except (ValueError, TypeError, json.JSONDecodeError):
+                        retry_after = 1.0
+                    if attempt < 4:
+                        delay = min(max(retry_after, 1.0), 30.0)
+                        print(f"[WARN] Discord HTTP 429; ponawiam za {delay:.1f}s (próba {attempt}/4).")
+                        time.sleep(delay)
+                        continue
+                elif response.status_code in {500, 502, 503, 504} and attempt < 4:
+                    delay = min(2 ** (attempt - 1), 15)
+                    print(f"[WARN] Discord HTTP {response.status_code}; ponawiam za {delay}s (próba {attempt}/4).")
+                    time.sleep(delay)
+                    continue
+                response.raise_for_status()
+                # With wait=true Discord should return the created message.
+                try:
+                    message = response.json()
+                    if isinstance(message, dict) and message.get("id"):
+                        print(f"[DISCORD] Potwierdzono przyjęcie wiadomości: id={message['id']}.")
+                    else:
+                        print("[DISCORD] Webhook zaakceptowany przez Discord.")
+                except (ValueError, json.JSONDecodeError):
+                    print("[DISCORD] Webhook zaakceptowany przez Discord.")
+                last_error = None
+                break
+            except requests.RequestException as exc:
+                last_error = exc
+                if attempt >= 4:
+                    break
+                delay = min(2 ** (attempt - 1), 15)
+                print(f"[WARN] Błąd sieci Discord ({exc}); ponawiam za {delay}s (próba {attempt}/4).")
+                time.sleep(delay)
+        if last_error is not None:
+            raise RuntimeError(f"Nie udało się wysłać raportu do Discord po 4 próbach: {last_error}") from last_error
 
 
 def run_daily_plan(
@@ -314,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--profile", help="Wyślij plan tylko dla jednego profilu.")
     parser.add_argument("--dry-run", action="store_true", help="Pokaż raport bez wysyłania webhooka.")
-    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę okna 22:00-07:00 (np. ręczne uruchomienie).")
+    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę okna 14:00-06:00 (np. ręczne uruchomienie).")
     parser.add_argument("--date", type=date.fromisoformat, help="Data raportu YYYY-MM-DD (testy).")
     args = parser.parse_args(argv)
 
