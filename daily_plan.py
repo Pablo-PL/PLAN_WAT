@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -277,7 +277,7 @@ def run_daily_plan(
         print("[INFO] Brak aktywnych profili do wysłania.")
         return 0
 
-    target = target_day or local_now.date()
+    target = target_day or (local_now.date() + timedelta(days=1))
     sent_state: dict[str, Any] = {}
     if sent_state_path.is_file():
         sent_state = json.loads(sent_state_path.read_text(encoding="utf-8"))
@@ -329,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--profile", help="Wyślij plan tylko dla jednego profilu.")
     parser.add_argument("--dry-run", action="store_true", help="Pokaż raport bez wysyłania webhooka.")
-    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę godziny 06:00 (np. test ręczny).")
+    parser.add_argument("--force", action="store_true", help="Pomiń kontrolę okna 22:00-07:00 (np. ręczne uruchomienie).")
     parser.add_argument("--date", type=date.fromisoformat, help="Data raportu YYYY-MM-DD (testy).")
     args = parser.parse_args(argv)
 
