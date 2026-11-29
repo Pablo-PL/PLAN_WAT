@@ -90,3 +90,18 @@ The daily report workflow retries on a 5-minute schedule from 14:00 through 05:5
 - The workflow accepts `repository_dispatch` event type `daily-plan` as a secondary trigger. An external scheduler can POST to GitHub's `/repos/Pablo-PL/PLAN_WAT/dispatches` endpoint with `event_type: daily-plan`. Configure that scheduler with a fine-grained token with permission to dispatch repository events; store the token only in that external scheduler, never in this repository. GitHub's built-in schedule remains best-effort and is not a guaranteed clock.
 - For the strongest independent fallback, configure an external scheduler (for example cron-job.org) to dispatch the event every 5 minutes during the desired local window. The external scheduler must account for CET/CEST or simply dispatch all day; the Python script filters the allowed Warsaw-time window.
 - Discord webhooks do not provide an idempotency key. A network timeout after Discord accepted a message can still produce a duplicate on retry; exactly-once delivery cannot be guaranteed.
+
+
+### Konfiguracja zewnętrznego wyzwalacza (cron-job.org)
+
+1. Utwórz fine-grained personal access token dla wyłącznie repozytorium `Pablo-PL/PLAN_WAT`.
+2. Nadaj mu wyłącznie uprawnienie repository **Contents: Read and write**. Endpoint `POST /repos/{owner}/{repo}/dispatches` wymaga `Contents: write`.
+3. W cron-job.org utwórz zadanie HTTP POST kierowane na `https://api.github.com/repos/Pablo-PL/PLAN_WAT/dispatches`.
+4. Nagłówki: `Accept: application/vnd.github+json`, `Authorization: Bearer TWÓJ_TOKEN`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`.
+5. Treść JSON: `{"event_type":"daily-plan"}`.
+6. Ustaw częstotliwość co 5 minut. Możesz uruchamiać je przez całą dobę — skrypt sam odrzuci wywołania poza oknem 14:00–05:59 czasu Europe/Warsaw.
+7. Token przechowuj wyłącznie w bezpiecznej konfiguracji zadania cron-job.org; nie wklejaj go do repozytorium, kodu ani Discorda.
+
+### Test webhooka awaryjnego
+
+W GitHub Actions wybierz workflow **Test Discord failure alert** i kliknij **Run workflow**. Powinien pojawić się testowy komunikat na kanale podpiętym pod `DISCORD_ALERT_WEBHOOK_URL`. Ten test sprawdza sam sekret i endpoint Discorda, nie symuluje awarii raportu.
