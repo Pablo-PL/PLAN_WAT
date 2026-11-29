@@ -78,3 +78,15 @@ GitHub Actions uruchamia te kontrole automatycznie dla pull requestów i zmian n
 ## Dopasowanie parsera (`scraper.py`) do zmian na stronie WAT
 
 Funkcja `parse_wat_html` w `scraper.py` jest odizolowana od reszty logiki. Po pobraniu rzeczywistego HTML strony `https://planzajec.wcy.wat.edu.pl/pl/rozklad?grupa_id=WCY25KX2S0` wystarczy w razie potrzeby dostosować selektory CSS w `_parse_html_blocks` lub wzorzec JSON w `_parse_embedded_json`.
+
+
+## Daily Discord report reliability
+
+The daily report workflow retries on a 5-minute schedule from 14:00 through 05:59 in the `Europe/Warsaw` timezone. The Python sender retries transient Discord/network failures up to four attempts, honors Discord HTTP 429 retry delays, and requests a webhook response (`wait=true`) so successful message acceptance can be logged. The report workflow shares the `wat-state-repository` concurrency lock with timetable sync to prevent concurrent writes to `state/`.
+
+### Failure alerts and independent trigger
+
+- Add the repository Actions secret `DISCORD_ALERT_WEBHOOK_URL` pointing to a **separate Discord channel/webhook**. If the report workflow fails, it will post a failure alert there. Without this secret, the run summary and Actions failure remain available, but no separate Discord alert can be delivered.
+- The workflow accepts `repository_dispatch` event type `daily-plan` as a secondary trigger. An external scheduler can POST to GitHub's `/repos/Pablo-PL/PLAN_WAT/dispatches` endpoint with `event_type: daily-plan`. Configure that scheduler with a fine-grained token with permission to dispatch repository events; store the token only in that external scheduler, never in this repository. GitHub's built-in schedule remains best-effort and is not a guaranteed clock.
+- For the strongest independent fallback, configure an external scheduler (for example cron-job.org) to dispatch the event every 5 minutes during the desired local window. The external scheduler must account for CET/CEST or simply dispatch all day; the Python script filters the allowed Warsaw-time window.
+- Discord webhooks do not provide an idempotency key. A network timeout after Discord accepted a message can still produce a duplicate on retry; exactly-once delivery cannot be guaranteed.
