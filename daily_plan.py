@@ -246,9 +246,9 @@ def run_daily_plan(
     tz = ZoneInfo(timezone_name)
     local_now = _as_local_datetime(now or datetime.now(tz), timezone_name)
 
-    # GitHub Actions can delay scheduled runs; retry throughout the local 22:00-06:59 window.
-    if not force and not (local_now.hour >= 22 or local_now.hour < 7):
-        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 22:00-06:59.")
+    # Temporary delivery window: retry throughout local 14:00-15:59.
+    if not force and not (14 <= local_now.hour < 16):
+        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); tymczasowe okno raportu: 14:00-16:00.")
         return 0
 
     selected = [
