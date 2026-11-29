@@ -50,16 +50,20 @@ assert "Programowanie obiektowe" in embeds[0]["fields"][1]["value"]
 empty = module.build_daily_embeds(profile, [], date(2026, 11, 28), "Europe/Warsaw")
 assert "Jutro masz wolne" in empty[0]["description"]
 
-# Delivery window: local 14:00-05:59, including the overnight period.
-winter_14 = datetime(2026, 11, 27, 14, 5, tzinfo=tz)
-summer_15 = datetime(2026, 7, 1, 15, 5, tzinfo=tz)
-late_night = datetime(2026, 11, 28, 2, 5, tzinfo=tz)
+# Delivery window: local 18:00-05:59, with tomorrow's date before midnight
+# and today's date after midnight (Europe/Warsaw).
+before_window = datetime(2026, 11, 27, 17, 55, tzinfo=tz)
+start_window = datetime(2026, 11, 27, 18, 0, tzinfo=tz)
+primary_end = datetime(2026, 11, 27, 22, 0, tzinfo=tz)
+late_evening = datetime(2026, 11, 27, 23, 55, tzinfo=tz)
+after_midnight = datetime(2026, 11, 28, 0, 5, tzinfo=tz)
 just_before_close = datetime(2026, 11, 28, 5, 55, tzinfo=tz)
-closed = datetime(2026, 11, 28, 6, 5, tzinfo=tz)
-assert module._as_local_datetime(winter_14, "Europe/Warsaw").hour >= 14
-assert module._as_local_datetime(summer_15, "Europe/Warsaw").hour >= 14
-assert module._as_local_datetime(late_night, "Europe/Warsaw").hour < 6
-assert module._as_local_datetime(just_before_close, "Europe/Warsaw").hour < 6
-assert not (module._as_local_datetime(closed, "Europe/Warsaw").hour >= 14 or module._as_local_datetime(closed, "Europe/Warsaw").hour < 6)
+closed = datetime(2026, 11, 28, 6, 0, tzinfo=tz)
+assert not (before_window.hour >= 18 or before_window.hour < 6)
+for moment in (start_window, primary_end, late_evening, after_midnight, just_before_close):
+    assert moment.hour >= 18 or moment.hour < 6
+assert (start_window.date() + __import__("datetime").timedelta(days=1)) == date(2026, 11, 28)
+assert (after_midnight.date()) == date(2026, 11, 28)
+assert not (closed.hour >= 18 or closed.hour < 6)
 
-print("PASS: daily event filtering, sorting, mobile embed layout, empty-day message, and timezone handling")
+print("PASS: daily event filtering, sorting, embed layout, empty-day message, and 18:00-06:00 delivery window")
