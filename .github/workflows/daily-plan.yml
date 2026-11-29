@@ -93,7 +93,6 @@ jobs:
         if: ${{ failure() }}
         env:
           BACKUP_WEBHOOK: ${{ secrets.DISCORD_ALERT_WEBHOOK_URL }}
-          PRIMARY_WEBHOOK_CONFIGURED: ${{ secrets.DISCORD_DAILY_WEBHOOK_URL != '' }}
         run: |
           {
             echo "## Daily WAT report: FAILURE"
