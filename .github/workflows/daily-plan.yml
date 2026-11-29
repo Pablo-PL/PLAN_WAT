@@ -4,6 +4,8 @@ on:
   schedule:
     # Retry every 5 minutes; Python applies the Europe/Warsaw window (14:00 through 05:59).
     - cron: "*/5 0-5,12-23 * * *"
+  repository_dispatch:
+    types: [daily-plan]
   workflow_dispatch:
     inputs:
       profile:
@@ -20,12 +22,14 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-wat-plan
+  # Share the state lock with timetable sync so neither workflow overwrites state/.
+  group: wat-state-repository
   cancel-in-progress: false
 
 jobs:
   daily-plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -61,14 +65,48 @@ jobs:
           python daily_plan.py "${ARGS[@]}"
 
       - name: Commit daily report delivery marker
-        if: ${{ github.event_name == 'schedule' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -f state/daily_plan_sent.json ]; then
-            git add state/daily_plan_sent.json
+          git add state/daily_plan_sent.json
+          if git diff --cached --quiet; then
+            echo "No delivery marker changes."
+            exit 0
           fi
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(state): record daily plan delivery [skip ci]"
-            git push
+          git commit -m "chore(state): record daily plan delivery [skip ci]"
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "Delivery marker pushed."
+              exit 0
+            fi
+            echo "Push failed (attempt $attempt/3); rebasing on latest main."
+            git fetch origin main
+            git rebase origin/main
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 3)); fi
+          done
+          echo "::error::Could not persist delivery marker after 3 push attempts."
+          exit 1
+
+      - name: Write failure summary and send backup alert
+        if: ${{ failure() }}
+        env:
+          BACKUP_WEBHOOK: ${{ secrets.DISCORD_ALERT_WEBHOOK_URL }}
+          PRIMARY_WEBHOOK_CONFIGURED: ${{ secrets.DISCORD_DAILY_WEBHOOK_URL != '' }}
+        run: |
+          {
+            echo "## Daily WAT report: FAILURE"
+            echo "- Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Event: $GITHUB_EVENT_NAME"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- A backup Discord alert is sent only when DISCORD_ALERT_WEBHOOK_URL is configured."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$BACKUP_WEBHOOK" ]; then
+            echo "::warning::Set repository secret DISCORD_ALERT_WEBHOOK_URL to receive failure alerts in a separate Discord channel."
+            exit 0
           fi
+          payload=$(python -c 'import json,os; print(json.dumps({"content": "⚠️ **Daily WAT report failed**\nRepository: " + os.environ["GITHUB_REPOSITORY"] + "\nRun: " + os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"] + "/actions/runs/" + os.environ["GITHUB_RUN_ID"]}))')
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 \
+            -H "Content-Type: application/json" -d "$payload" "$BACKUP_WEBHOOK"
+
