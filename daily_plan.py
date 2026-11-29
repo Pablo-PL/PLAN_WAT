@@ -158,7 +158,7 @@ def build_daily_embeds(
         embed = {
             **common,
             "description": (
-                f"## 🎉 Dzisiaj masz wolne!\n"
+                f"## 🎉 Jutro masz wolne!\n"
                 f"**{label}** · grupa `{group_id}`\n\n"
                 "W planie nie ma zajęć na ten dzień. Miłego dnia!"
             ),
