@@ -246,9 +246,10 @@ def run_daily_plan(
     tz = ZoneInfo(timezone_name)
     local_now = _as_local_datetime(now or datetime.now(tz), timezone_name)
 
-    # Temporary delivery window: retry throughout local 14:00-15:59.
-    if not force and not (14 <= local_now.hour < 16):
-        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); tymczasowe okno raportu: 14:00-16:00.")
+    # Retry from 14:00 until 05:59 the following morning (Europe/Warsaw).
+    in_delivery_window = local_now.hour >= 14 or local_now.hour < 6
+    if not force and not in_delivery_window:
+        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 14:00-06:00.")
         return 0
 
     selected = [
@@ -261,7 +262,7 @@ def run_daily_plan(
         print("[INFO] Brak aktywnych profili do wysłania.")
         return 0
 
-    target = target_day or (local_now.date() + timedelta(days=1))
+    target = target_day or (local_now.date() + timedelta(days=1) if local_now.hour >= 14 else local_now.date())
     sent_state: dict[str, Any] = {}
     if sent_state_path.is_file():
         sent_state = json.loads(sent_state_path.read_text(encoding="utf-8"))
