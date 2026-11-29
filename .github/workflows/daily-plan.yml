@@ -2,7 +2,7 @@ name: Daily WAT Plan to Discord
 
 on:
   schedule:
-    # Retry every 5 minutes; Python applies the Europe/Warsaw window (14:00 through 05:59).
+    # Retry every 5 minutes; Python applies the Europe/Warsaw window (18:00 through 05:59).
     - cron: "*/5 0-5,12-23 * * *"
   repository_dispatch:
     types: [daily-plan]
