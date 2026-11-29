@@ -232,6 +232,9 @@ def send_embeds(webhook_url: str, embeds: list[dict[str, Any]], dry_run: bool = 
                         print(f"[WARN] Discord HTTP 429; ponawiam za {delay:.1f}s (próba {attempt}/4).")
                         time.sleep(delay)
                         continue
+                elif 400 <= response.status_code < 500:
+                    # Do not waste retries on permanent errors such as an invalid webhook (401/404).
+                    response.raise_for_status()
                 elif response.status_code in {500, 502, 503, 504} and attempt < 4:
                     delay = min(2 ** (attempt - 1), 15)
                     print(f"[WARN] Discord HTTP {response.status_code}; ponawiam za {delay}s (próba {attempt}/4).")
