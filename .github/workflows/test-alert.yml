@@ -1,0 +1,26 @@
+name: Test Discord failure alert
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify backup Discord webhook
+        env:
+          BACKUP_WEBHOOK: ${{ secrets.DISCORD_ALERT_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BACKUP_WEBHOOK" ]; then
+            echo "::error::Missing repository secret DISCORD_ALERT_WEBHOOK_URL."
+            exit 1
+          fi
+          payload=$(python -c 'import json; print(json.dumps({"content": "✅ Test zabezpieczenia PLAN_WAT: awaryjny webhook Discord działa poprawnie."}))')
+          curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 \
+            -H "Content-Type: application/json" -d "$payload" "$BACKUP_WEBHOOK"
+          echo "Discord accepted the backup alert."
