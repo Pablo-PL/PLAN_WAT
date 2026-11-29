@@ -2,8 +2,8 @@ name: Daily WAT Plan to Discord
 
 on:
   schedule:
-    # Temporary test window: every 5 minutes across UTC hours that cover 14:00-15:59 in Europe/Warsaw (CET and CEST).
-    - cron: "*/5 12-15 * * *"
+    # Retry every 5 minutes; Python applies the Europe/Warsaw window (14:00 through 05:59).
+    - cron: "*/5 0-5,12-23 * * *"
   workflow_dispatch:
     inputs:
       profile:
