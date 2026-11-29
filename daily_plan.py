@@ -149,7 +149,7 @@ def build_daily_embeds(
         "title": title,
         "color": DISCORD_COLOR,
         "footer": {
-            "text": f"Plan WAT  •  {label}  •  {group_id}  •  raport 06:00 ({timezone_name})"
+            "text": f"Plan WAT  •  {label}  •  {group_id}  •  raport 00:00–07:00 ({timezone_name})"
         },
         "timestamp": timestamp,
     }
@@ -262,9 +262,9 @@ def run_daily_plan(
     tz = ZoneInfo(timezone_name)
     local_now = _as_local_datetime(now or datetime.now(tz), timezone_name)
 
-    # GitHub Actions can delay scheduled runs; allow retries during the morning window.
-    if not force and not (5 <= local_now.hour < 7):
-        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 05:00-06:59.")
+    # GitHub Actions can delay scheduled runs; retry throughout the local 00:00-06:59 window.
+    if not force and not (0 <= local_now.hour < 7):
+        print(f"[SKIP] Lokalny czas {local_now:%H:%M} ({timezone_name}); okno raportu: 00:00-06:59.")
         return 0
 
     selected = [
