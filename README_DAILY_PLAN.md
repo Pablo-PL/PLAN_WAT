@@ -12,7 +12,7 @@ Ten dodatek jest niezależny od `sync.py` i istniejącego webhooka powiadomień 
 
 ## Harmonogram
 
-Raport jest wysyłany raz dziennie w oknie 05:00-06:59 czasu `Europe/Warsaw`. GitHub Actions ponawia próbę co 5 minut w przedziale UTC obejmującym to okno zarówno zimą, jak i latem. Po udanej wysyłce data jest zapisywana w `state/daily_plan_sent.json`, aby kolejne uruchomienia nie wysyłały duplikatu. GitHub Actions może opóźnić harmonogram, więc konkretnej minuty nie da się zagwarantować, ale ponawianie prób zwiększa szansę dostarczenia przed 07:00.
+Raport dotyczy następnego dnia i jest wysyłany przy pierwszej udanej próbie od 18:00 do 22:00 czasu `Europe/Warsaw`. Jeśli wysyłka się nie powiedzie, próby są kontynuowane co 5 minut po 22:00 i przez noc, maksymalnie do 05:59 następnego dnia. Przed północą raport ma datę jutra; po północy nadal dotyczy tego samego dnia kalendarzowego (czyli bieżącego dnia). Po udanej wysyłce data raportu jest zapisywana w `state/daily_plan_sent.json`, aby kolejne uruchomienia nie wysyłały duplikatu. GitHub Actions może opóźnić harmonogram, więc konkretnej minuty nie da się zagwarantować.
 
 ## Wygląd wiadomości
 
