@@ -148,9 +148,6 @@ def build_daily_embeds(
     common = {
         "title": title,
         "color": DISCORD_COLOR,
-        "footer": {
-            "text": f"Plan WAT  •  {label}  •  {group_id}  •  raport 22:00–07:00 ({timezone_name})"
-        },
         "timestamp": timestamp,
     }
 
@@ -172,10 +169,6 @@ def build_daily_embeds(
         embeds.append({
             **common,
             "title": page_title,
-            "description": (
-                f"**{label}** · grupa `{group_id}`\n"
-                f"Łącznie: **{len(lessons)} {_lesson_count_label(len(lessons))}**"
-            ),
             "fields": [
                 {
                     "name": f"{row[0]}  ·  SALA {row[2]}",
