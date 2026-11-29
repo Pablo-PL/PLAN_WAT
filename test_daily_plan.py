@@ -50,12 +50,16 @@ assert "Programowanie obiektowe" in embeds[0]["fields"][1]["value"]
 empty = module.build_daily_embeds(profile, [], date(2026, 11, 28), "Europe/Warsaw")
 assert "Jutro masz wolne" in empty[0]["description"]
 
-# Temporary winter/summer delivery window: local 14:00-15:59.
+# Delivery window: local 14:00-05:59, including the overnight period.
 winter_14 = datetime(2026, 11, 27, 14, 5, tzinfo=tz)
 summer_15 = datetime(2026, 7, 1, 15, 5, tzinfo=tz)
-winter_16 = datetime(2026, 11, 27, 16, 5, tzinfo=tz)
-assert 14 <= module._as_local_datetime(winter_14, "Europe/Warsaw").hour < 16
-assert 14 <= module._as_local_datetime(summer_15, "Europe/Warsaw").hour < 16
-assert not (14 <= module._as_local_datetime(winter_16, "Europe/Warsaw").hour < 16)
+late_night = datetime(2026, 11, 28, 2, 5, tzinfo=tz)
+just_before_close = datetime(2026, 11, 28, 5, 55, tzinfo=tz)
+closed = datetime(2026, 11, 28, 6, 5, tzinfo=tz)
+assert module._as_local_datetime(winter_14, "Europe/Warsaw").hour >= 14
+assert module._as_local_datetime(summer_15, "Europe/Warsaw").hour >= 14
+assert module._as_local_datetime(late_night, "Europe/Warsaw").hour < 6
+assert module._as_local_datetime(just_before_close, "Europe/Warsaw").hour < 6
+assert not (module._as_local_datetime(closed, "Europe/Warsaw").hour >= 14 or module._as_local_datetime(closed, "Europe/Warsaw").hour < 6)
 
 print("PASS: daily event filtering, sorting, mobile embed layout, empty-day message, and timezone handling")
