@@ -178,20 +178,11 @@ def build_daily_embeds(
             ),
             "fields": [
                 {
-                    "name": "GODZINA",
-                    "value": "\n".join(row[0] for row in rows),
-                    "inline": True,
-                },
-                {
-                    "name": "PRZEDMIOT / TYP",
-                    "value": "\n".join(row[1] for row in rows),
-                    "inline": True,
-                },
-                {
-                    "name": "SALA",
-                    "value": "\n".join(row[2] for row in rows),
-                    "inline": True,
-                },
+                    "name": f"{row[0]}  ·  SALA {row[2]}",
+                    "value": row[1],
+                    "inline": False,
+                }
+                for row in rows
             ],
         })
     return embeds
