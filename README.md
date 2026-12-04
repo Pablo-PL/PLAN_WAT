@@ -50,13 +50,24 @@ Automatyczna synchronizacja planu zajęć WAT (`https://planzajec.wcy.wat.edu.pl
 
 Żadne klucze nie są zapisywane w repozytorium. Aplikacja pobiera poświadczenia ze zmiennych środowiskowych:
 
-- **Google Calendar** (jedna z opcji):
-  - `GOOGLE_SERVICE_ACCOUNT_JSON` – zawartość JSON klucza Service Account (każdy zaufany użytkownik udostępnia swój kalendarz Google adresowi e-mail konta serwisowego z uprawnieniem *Introduce changes to events*), **lub**
-  - `GOOGLE_TOKEN_JSON` (ewentualnie per profil: `GOOGLE_TOKEN_JSON_JAN`, `GOOGLE_TOKEN_JSON_ANNA`) – zautoryzowany token OAuth2 w formacie JSON.
+- **Google Calendar**:
+  - konto serwisowe: `GOOGLE_SERVICE_ACCOUNT_JSON` (wspólne) lub `GOOGLE_SERVICE_ACCOUNT_JSON_<PROFILE_ID>` (dla jednego profilu); udostępnij odpowiedni kalendarz adresowi e-mail konta serwisowego z prawem zmiany wydarzeń;
+  - OAuth2: `GOOGLE_TOKEN_JSON` (wspólny) lub `GOOGLE_TOKEN_JSON_<PROFILE_ID>` (dla jednego profilu).
 - **Discord**:
   - `DISCORD_WEBHOOK_URL` – adres webhooka wybranego kanału Discord.
 
 W repozytorium GitHub przejdź do **Settings → Secrets and variables → Actions** i dodaj powyższe sekrety (`GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_TOKEN_JSON`, `DISCORD_WEBHOOK_URL`).
+
+## Trwałe uwierzytelnianie profilu Pawła
+
+Dla profilu `pawel` konto serwisowe ma pierwszeństwo przed tokenami OAuth. Jego refresh nie zależy od zgody użytkownika ani statusu aplikacji OAuth.
+
+1. W Google Cloud utwórz konto serwisowe w projekcie z włączonym Google Calendar API.
+2. Utwórz klucz JSON i zapisz jego pełną zawartość jako sekret repozytorium `GOOGLE_SERVICE_ACCOUNT_JSON_PAWEL`. Nie dodawaj pliku klucza do repozytorium.
+3. Udostępnij kalendarz `pawel` adresowi e-mail konta serwisowego z uprawnieniem **Make changes to events**.
+4. Uruchom workflow **Sync WAT Timetable** dla profilu `pawel`. Konto serwisowe jest wybierane przed `GOOGLE_TOKEN_JSON_PAWEL`, więc pozostały token OAuth nie przejmie uwierzytelniania tego profilu.
+
+Konta serwisowe mają stałe klucze prywatne zamiast refresh tokenów użytkownika. Przechowuj klucz jako GitHub Secret i rotuj go, jeśli zostanie ujawniony.
 
 ## Odzyskanie cofniętego tokenu Google
 
