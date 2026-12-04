@@ -58,6 +58,18 @@ Automatyczna synchronizacja planu zajęć WAT (`https://planzajec.wcy.wat.edu.pl
 
 W repozytorium GitHub przejdź do **Settings → Secrets and variables → Actions** i dodaj powyższe sekrety (`GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_TOKEN_JSON`, `DISCORD_WEBHOOK_URL`).
 
+## Odzyskanie cofniętego tokenu Google
+
+Błąd `invalid_grant: Token has been expired or revoked` oznacza, że Google odrzucił refresh token zapisany w sekrecie. Nie da się go naprawić przez ponowne uruchomienie workflow — trzeba przejść ponowną autoryzację Google i podmienić sekret.
+
+1. Na komputerze z plikiem OAuth `credentials.json` pobierz repozytorium i zainstaluj zależności: `pip install -r requirements.txt`.
+2. Uruchom `python auth_oauth.py --profile pawel` i zaloguj się na konto mające dostęp do kalendarza.
+3. Skopiuj wypisany JSON tokenu.
+4. W GitHub otwórz **Settings → Secrets and variables → Actions → GOOGLE_TOKEN_JSON_PAWEL → Update**, wklej nowy JSON i zapisz.
+5. Uruchom ponownie workflow **Sync WAT Timetable**.
+
+Skrypt wykrywa teraz odpowiedź `invalid_grant` dla lokalnego tokenu, uruchamia nową zgodę Google i zapisuje nowy token. Nie wklejaj JSON tokenu do repozytorium ani zgłoszenia.
+
 ## Testy
 
 ```bash
