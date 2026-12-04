@@ -1,7 +1,7 @@
 {
   "profile_id": "pawel",
   "grupa_id": "WCY25KX2S0",
-  "last_successful_sync": "2026-12-03T17:56:46.563964+00:00",
+  "last_successful_sync": "2026-12-04T15:19:41.163482+00:00",
   "subject_colors": {
     "Szkolenie strzeleckie": "1",
     "Wychowanie fizyczne": "2",
@@ -1882,12 +1882,12 @@
     },
     "4a9c6b647685803479451923cb421deaae70c21ec17ca958888cd57b7d60fc3c": {
       "gcal_event_id": "djuq4436josq8tv9f240lo9klc",
-      "source_hash": "98ce68a767e60fd47363d6f440b9a882fb6b8542e48fe06dbad292971bf54be9",
+      "source_hash": "889a0bb81c5d03e712d4fac3adbb022e6e8be42c8c9824ecc7cb7c6f214e6a7c",
       "subject": "Fizyka 2",
       "lesson_type": "Wykład",
       "start": "2026-12-08T11:40:00+01:00",
       "end": "2026-12-08T13:15:00+01:00",
-      "room": "314 S",
+      "room": "aula/ 135",
       "teacher": ""
     },
     "fe44c3a83cb03d9489150d930b3d1418caa4809b9bd681fa3c92fae5a2f368c6": {
@@ -2932,5 +2932,16 @@
     }
   },
   "pending_notifications": [],
-  "recent_changes": []
+  "recent_changes": [
+    {
+      "kind": "updated",
+      "subject": "Fizyka 2",
+      "lesson_type": "Wykład",
+      "start": "2026-12-08T11:40:00+01:00",
+      "end": "2026-12-08T13:15:00+01:00",
+      "room": "aula/ 135",
+      "details": "sala 314 S → aula/ 135",
+      "recorded_at": "2026-12-04T15:19:41.163482+00:00"
+    }
+  ]
 }
