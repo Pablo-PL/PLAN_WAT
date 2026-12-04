@@ -41,19 +41,31 @@ def _load_json_env(value: str) -> dict[str, Any]:
     raise ValueError("Credential environment variable must contain JSON or an existing file path.")
 
 
+def _load_service_account(raw: str):
+    return service_account.Credentials.from_service_account_info(
+        _load_json_env(raw),
+        scopes=SCOPES,
+    )
+
+
 def load_google_credentials(profile_id: str | None = None):
     """Load Google Calendar credentials from environment variables.
 
     Resolution order:
-      1. Per-profile OAuth token JSON: GOOGLE_TOKEN_JSON_<PROFILE_ID_UPPER>
-      2. Shared OAuth token JSON: GOOGLE_TOKEN_JSON
-      3. Service Account JSON: GOOGLE_SERVICE_ACCOUNT_JSON
+      1. Per-profile Service Account JSON: GOOGLE_SERVICE_ACCOUNT_JSON_<PROFILE_ID_UPPER>
+      2. Per-profile OAuth token JSON: GOOGLE_TOKEN_JSON_<PROFILE_ID_UPPER>
+      3. Shared OAuth token JSON: GOOGLE_TOKEN_JSON
+      4. Shared Service Account JSON: GOOGLE_SERVICE_ACCOUNT_JSON
     """
     if profile_id:
-        per_profile_env = f"GOOGLE_TOKEN_JSON_{profile_id.upper().replace('-', '_')}"
-        token_raw = os.getenv(per_profile_env)
-        if token_raw:
-            creds = Credentials.from_authorized_user_info(_load_json_env(token_raw), SCOPES)
+        suffix = profile_id.upper().replace("-", "_")
+        per_profile_service_account = os.getenv(f"GOOGLE_SERVICE_ACCOUNT_JSON_{suffix}")
+        if per_profile_service_account:
+            return _load_service_account(per_profile_service_account)
+
+        per_profile_token = os.getenv(f"GOOGLE_TOKEN_JSON_{suffix}")
+        if per_profile_token:
+            creds = Credentials.from_authorized_user_info(_load_json_env(per_profile_token), SCOPES)
             if creds.expired and creds.refresh_token:
                 creds.refresh(Request())
             return creds
@@ -65,18 +77,19 @@ def load_google_credentials(profile_id: str | None = None):
             creds.refresh(Request())
         return creds
 
-    sa_raw = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
-    if sa_raw:
-        return service_account.Credentials.from_service_account_info(
-            _load_json_env(sa_raw),
-            scopes=SCOPES,
+    shared_service_account = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    if shared_service_account:
+        return _load_service_account(shared_service_account)
+
+    if profile_id:
+        raise RuntimeError(
+            "Missing Google credentials. Set GOOGLE_SERVICE_ACCOUNT_JSON_"
+            f"{profile_id.upper().replace('-', '_')}, GOOGLE_TOKEN_JSON_"
+            f"{profile_id.upper().replace('-', '_')}, GOOGLE_TOKEN_JSON, or GOOGLE_SERVICE_ACCOUNT_JSON."
         )
-
     raise RuntimeError(
-        "Missing Google credentials. Set GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_TOKEN_JSON "
-        "(or GOOGLE_TOKEN_JSON_<PROFILE_ID>)."
+        "Missing Google credentials. Set GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_TOKEN_JSON."
     )
-
 
 class GoogleCalendarClient:
     """Direct wrapper around Google Calendar API v3 (list, insert, patch, delete)."""
