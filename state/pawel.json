@@ -1,7 +1,7 @@
 {
   "profile_id": "pawel",
   "grupa_id": "WCY25KX2S0",
-  "last_successful_sync": "2026-12-09T11:04:20.751459+00:00",
+  "last_successful_sync": "2026-12-10T02:39:25.071729+00:00",
   "subject_colors": {
     "Szkolenie strzeleckie": "1",
     "Wychowanie fizyczne": "2",
@@ -2929,6 +2929,26 @@
       "end": "2027-02-01T13:15:00+01:00",
       "room": "19 36",
       "teacher": ""
+    },
+    "a802b3365005af9fd2cf8d9f14a77ee968f0002a372f130bf22759ad63333c90": {
+      "gcal_event_id": "7prf2j1piqlelmnq2od7te5rc4",
+      "source_hash": "399243fea5ba10fa763046a4331cbb5ab2634d3e46909993b0b513daf4c02b01",
+      "subject": "Architektura i organizacja komputerów",
+      "lesson_type": "Egzamin",
+      "start": "2027-02-04T08:00:00+01:00",
+      "end": "2027-02-04T09:35:00+01:00",
+      "room": "316 S",
+      "teacher": ""
+    },
+    "67c0eac4be90d94b5707e58c90e93fb62644b202ede31a5572f3a280addc2958": {
+      "gcal_event_id": "voakrqiuk6k9140n2qj8engr70",
+      "source_hash": "27a17e4ff4bb91b6ba818f7cd87ff70d92f0aeace7c4a9475cf311e1b3dd273f",
+      "subject": "Architektura i organizacja komputerów",
+      "lesson_type": "Egzamin poprawkowy",
+      "start": "2027-02-18T08:00:00+01:00",
+      "end": "2027-02-18T09:35:00+01:00",
+      "room": "316 S",
+      "teacher": ""
     }
   },
   "pending_notifications": [],
@@ -2952,6 +2972,26 @@
       "room": "AW 3/043",
       "details": "sala AW 3/038 → AW 3/043",
       "recorded_at": "2026-12-06T10:03:58.563323+00:00"
+    },
+    {
+      "kind": "added",
+      "subject": "Architektura i organizacja komputerów",
+      "lesson_type": "Egzamin",
+      "start": "2027-02-04T08:00:00+01:00",
+      "end": "2027-02-04T09:35:00+01:00",
+      "room": "316 S",
+      "details": "",
+      "recorded_at": "2026-12-10T02:39:25.071729+00:00"
+    },
+    {
+      "kind": "added",
+      "subject": "Architektura i organizacja komputerów",
+      "lesson_type": "Egzamin poprawkowy",
+      "start": "2027-02-18T08:00:00+01:00",
+      "end": "2027-02-18T09:35:00+01:00",
+      "room": "316 S",
+      "details": "",
+      "recorded_at": "2026-12-10T02:39:25.071729+00:00"
     }
   ]
 }
