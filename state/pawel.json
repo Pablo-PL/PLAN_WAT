@@ -1,7 +1,7 @@
 {
   "profile_id": "pawel",
   "grupa_id": "WCY25KX2S0",
-  "last_successful_sync": "2026-12-14T15:23:39.929033+00:00",
+  "last_successful_sync": "2026-12-15T12:31:10.550561+00:00",
   "subject_colors": {
     "Szkolenie strzeleckie": "1",
     "Wychowanie fizyczne": "2",
@@ -2762,12 +2762,12 @@
     },
     "d8171268e884deac6cff0a6947bd881af764fdea17471ed4e1699776fbe286c9": {
       "gcal_event_id": "oeii9pnu8sgtb35di7nvi4cbqg",
-      "source_hash": "7c97a4dbd987b8de9bf991d46fbf2da376f2206559fe0e70f5ccee5edec6b37b",
+      "source_hash": "92372f4d514a12fb8234f7c47d1c3c8513f7100e1a5c226599974844b6baf531",
       "subject": "Fizyka 2",
       "lesson_type": "Ćwiczenia",
       "start": "2027-01-26T08:00:00+01:00",
       "end": "2027-01-26T09:35:00+01:00",
-      "room": "205 65",
+      "room": "309 S",
       "teacher": ""
     },
     "148ec3d7ecbac67e51bb12004435cf1cd855edcc4b552be7570b9947c53b63d1": {
@@ -2992,6 +2992,16 @@
       "room": "316 S",
       "details": "",
       "recorded_at": "2026-12-10T02:39:25.071729+00:00"
+    },
+    {
+      "kind": "updated",
+      "subject": "Fizyka 2",
+      "lesson_type": "Ćwiczenia",
+      "start": "2027-01-26T08:00:00+01:00",
+      "end": "2027-01-26T09:35:00+01:00",
+      "room": "309 S",
+      "details": "sala 205 65 → 309 S",
+      "recorded_at": "2026-12-15T12:31:10.550561+00:00"
     }
   ]
 }
