@@ -1,7 +1,7 @@
 {
   "profile_id": "pawel",
   "grupa_id": "WCY25KX2S0",
-  "last_successful_sync": "2026-12-18T20:24:50.075127+00:00",
+  "last_successful_sync": "2026-12-19T05:59:01.146546+00:00",
   "subject_colors": {
     "Szkolenie strzeleckie": "1",
     "Wychowanie fizyczne": "2",
@@ -2170,16 +2170,6 @@
       "room": "AW 3/043",
       "teacher": ""
     },
-    "c468b4b1e7e56449d893eaaa94ce15245190078e2d713d3e0196ddd4bf040f45": {
-      "gcal_event_id": "ntbsbtbrh3bdd1hofqibno6flo",
-      "source_hash": "827718283f8287d2dc6e27a4404f90c32c10ca583fd5c290099cd4787ab4d48d",
-      "subject": "Algorytmy i struktury danych",
-      "lesson_type": "Laboratorium",
-      "start": "2026-12-18T08:00:00+01:00",
-      "end": "2026-12-18T09:35:00+01:00",
-      "room": "226 S",
-      "teacher": ""
-    },
     "f78447baf02fdc6c6ec8a38d523c740458571b2d4a4e41e12a37c80d0041625d": {
       "gcal_event_id": "26d0uug4ams8rvt77efl28t97g",
       "source_hash": "fca599dfcc4503fc84fa8ead14e38c7e237c43cf235a3eb673df7c4d19505abd",
@@ -2278,16 +2268,6 @@
       "start": "2026-12-22T16:00:00+01:00",
       "end": "2026-12-22T17:35:00+01:00",
       "room": "011 65",
-      "teacher": ""
-    },
-    "eee28aed94ee4c95fe373c559b9956bb53f44b6fe9593c71d602d58ea883eb1a": {
-      "gcal_event_id": "mtuc197s5gd82hmbln0ia92l08",
-      "source_hash": "69c378b14fb059a4486f3b9e24a3fbae29b4f41f351d33b6d0b02cbf2b44f4be",
-      "subject": "Podstawy optymalizacji",
-      "lesson_type": "Ćwiczenia",
-      "start": "2026-12-22T17:50:00+01:00",
-      "end": "2026-12-22T19:25:00+01:00",
-      "room": "308 S",
       "teacher": ""
     },
     "ed9e9416c7e6f5fa59e550756bab66457bdfd130390784a207f3a1721cbb3eed": {
@@ -2949,6 +2929,26 @@
       "end": "2027-02-18T09:35:00+01:00",
       "room": "316 S",
       "teacher": ""
+    },
+    "53a4e16bdfa2909ef0d7747ae31be84c3ee33291319f29f8b73bc915a7b910ad": {
+      "gcal_event_id": "dvpg8jjcq2i6vj4hefl6lsokjc",
+      "source_hash": "3b6a8e724262b55f7ea6e1eb67e304a377ebe5aca476a8cba9699f1e2fcc25cf",
+      "subject": "Algorytmy i struktury danych",
+      "lesson_type": "Laboratorium",
+      "start": "2026-12-22T13:30:00+01:00",
+      "end": "2026-12-22T15:05:00+01:00",
+      "room": "236 S",
+      "teacher": ""
+    },
+    "3a0344554d1e3b56dcadba95235d632ece818bc88780714305dd9a77a0a565a3": {
+      "gcal_event_id": "ic20u76nlirlc87sqnjqsirsm4",
+      "source_hash": "17dc195fb7a5c18dd252c39583ae709e276d85ec5f4114cb960ca8b2bff7f408",
+      "subject": "Podstawy optymalizacji",
+      "lesson_type": "Ćwiczenia",
+      "start": "2027-01-12T16:00:00+01:00",
+      "end": "2027-01-12T17:35:00+01:00",
+      "room": "309 S",
+      "teacher": ""
     }
   },
   "pending_notifications": [],
@@ -3002,6 +3002,46 @@
       "room": "309 S",
       "details": "sala 205 65 → 309 S",
       "recorded_at": "2026-12-15T12:31:10.550561+00:00"
+    },
+    {
+      "kind": "added",
+      "subject": "Algorytmy i struktury danych",
+      "lesson_type": "Laboratorium",
+      "start": "2026-12-22T13:30:00+01:00",
+      "end": "2026-12-22T15:05:00+01:00",
+      "room": "236 S",
+      "details": "",
+      "recorded_at": "2026-12-19T05:59:01.146546+00:00"
+    },
+    {
+      "kind": "added",
+      "subject": "Podstawy optymalizacji",
+      "lesson_type": "Ćwiczenia",
+      "start": "2027-01-12T16:00:00+01:00",
+      "end": "2027-01-12T17:35:00+01:00",
+      "room": "309 S",
+      "details": "",
+      "recorded_at": "2026-12-19T05:59:01.146546+00:00"
+    },
+    {
+      "kind": "removed",
+      "subject": "Algorytmy i struktury danych",
+      "lesson_type": "Laboratorium",
+      "start": "2026-12-18T08:00:00+01:00",
+      "end": "2026-12-18T09:35:00+01:00",
+      "room": "226 S",
+      "details": "",
+      "recorded_at": "2026-12-19T05:59:01.146546+00:00"
+    },
+    {
+      "kind": "removed",
+      "subject": "Podstawy optymalizacji",
+      "lesson_type": "Ćwiczenia",
+      "start": "2026-12-22T17:50:00+01:00",
+      "end": "2026-12-22T19:25:00+01:00",
+      "room": "308 S",
+      "details": "",
+      "recorded_at": "2026-12-19T05:59:01.146546+00:00"
     }
   ]
 }
