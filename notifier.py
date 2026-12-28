@@ -100,27 +100,60 @@ def send_discord_notification(
 
     session = requests.Session()
     for offset in range(0, len(embeds), MAX_EMBEDS_PER_REQUEST):
+        batch = embeds[offset:offset + MAX_EMBEDS_PER_REQUEST]
         payload = {
-            "embeds": embeds[offset:offset + MAX_EMBEDS_PER_REQUEST],
+            "embeds": batch,
             "allowed_mentions": {"parse": []},
         }
         delivered = False
         for attempt in range(MAX_RETRIES + 1):
             response = None
             try:
-                response = session.post(resolved_url, json=payload, timeout=timeout_seconds)
+                response = session.post(
+                    resolved_url,
+                    params={"wait": "true"},
+                    json=payload,
+                    timeout=timeout_seconds,
+                )
                 if response.status_code == 429 or response.status_code >= 500:
                     if attempt < MAX_RETRIES:
-                        time.sleep(_retry_delay(response, attempt))
+                        delay = _retry_delay(response, attempt)
+                        print(
+                            f"[WARN] Discord HTTP {response.status_code}; retrying in {delay:.1f}s "
+                            f"(attempt {attempt + 1}/{MAX_RETRIES + 1})."
+                        )
+                        time.sleep(delay)
                         continue
+                elif 400 <= response.status_code < 500:
+                    print(
+                        f"[WARN] Discord rejected webhook with HTTP {response.status_code}; "
+                        "notification remains pending."
+                    )
+                    return False
                 response.raise_for_status()
+                msg_id = None
+                try:
+                    data = response.json()
+                    if isinstance(data, dict):
+                        msg_id = data.get("id")
+                except (ValueError, TypeError, requests.exceptions.JSONDecodeError):
+                    msg_id = None
+                if msg_id:
+                    print(f"[DISCORD] Confirmed delivery: id={msg_id} ({len(batch)} embeds).")
+                else:
+                    print(f"[DISCORD] Webhook accepted ({len(batch)} embeds).")
                 delivered = True
                 break
             except requests.RequestException as exc:
                 if attempt >= MAX_RETRIES:
                     print(f"[WARN] Discord delivery failed after {MAX_RETRIES + 1} attempts: {type(exc).__name__}")
                     break
-                time.sleep(_retry_delay(response, attempt))
+                delay = _retry_delay(response, attempt)
+                print(
+                    f"[WARN] Discord request error ({type(exc).__name__}); retrying in {delay:.1f}s "
+                    f"(attempt {attempt + 1}/{MAX_RETRIES + 1})."
+                )
+                time.sleep(delay)
         if not delivered:
             return False
     return True

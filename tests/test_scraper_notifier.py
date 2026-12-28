@@ -118,3 +118,161 @@ def test_discord_embed_shows_profile_and_full_update_details():
     details = next(field for field in embed["fields"] if field["name"] == "Co się zmieniło")
     assert "sala 10 → 202" in details["value"]
     assert "prowadzący dr A → dr B" in details["value"]
+
+
+# ---------------------------------------------------------------------------
+# Discord delivery confirmation and error handling
+# ---------------------------------------------------------------------------
+
+class _FakeResponse:
+    def __init__(self, status_code: int, payload=None, headers: dict[str, str] | None = None):
+        self.status_code = status_code
+        self._payload = payload
+        self.headers = headers or {}
+
+    def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"HTTP {self.status_code}", response=self)
+
+
+def test_send_discord_notification_uses_wait_true_and_logs_id(monkeypatch, capsys):
+    import notifier
+
+    calls = []
+
+    class _FakeSession:
+        def post(self, url, params=None, json=None, timeout=None):
+            calls.append((url, params, json, timeout))
+            return _FakeResponse(200, {"id": "1234567890"})
+
+    monkeypatch.setattr(notifier.requests, "Session", _FakeSession)
+    tz = timezone(timedelta(hours=1))
+    change = SyncChange("added", "Matematyka", "Wykład", datetime(2026, 12, 1, 8, 0, tzinfo=tz))
+
+    delivered = notifier.send_discord_notification(
+        label="Paweł",
+        grupa_id="WCY25KX2S0",
+        changes=[change],
+        webhook_url="https://discord.com/api/webhooks/1/token",
+    )
+    assert delivered is True
+    assert len(calls) == 1
+    assert calls[0][1] == {"wait": "true"}
+    out = capsys.readouterr().out
+    assert "id=1234567890" in out
+
+
+def test_send_discord_notification_does_not_retry_permanent_4xx(monkeypatch):
+    import notifier
+
+    attempts = 0
+
+    class _FakeSession:
+        def post(self, url, params=None, json=None, timeout=None):
+            nonlocal attempts
+            attempts += 1
+            return _FakeResponse(404, {"message": "Unknown Webhook"})
+
+    monkeypatch.setattr(notifier.requests, "Session", _FakeSession)
+    monkeypatch.setattr(notifier.time, "sleep", lambda _s: None)
+    tz = timezone(timedelta(hours=1))
+    change = SyncChange("added", "Matematyka", "Wykład", datetime(2026, 12, 1, 8, 0, tzinfo=tz))
+
+    delivered = notifier.send_discord_notification(
+        label="Paweł",
+        grupa_id="WCY25KX2S0",
+        changes=[change],
+        webhook_url="https://discord.com/api/webhooks/1/token",
+    )
+    assert delivered is False
+    assert attempts == 1
+
+
+def test_send_discord_notification_retries_503_then_succeeds(monkeypatch):
+    import notifier
+
+    responses = [_FakeResponse(503), _FakeResponse(200, {"id": "999"})]
+
+    class _FakeSession:
+        def post(self, url, params=None, json=None, timeout=None):
+            return responses.pop(0)
+
+    monkeypatch.setattr(notifier.requests, "Session", _FakeSession)
+    monkeypatch.setattr(notifier.time, "sleep", lambda _s: None)
+    tz = timezone(timedelta(hours=1))
+    change = SyncChange("added", "Matematyka", "Wykład", datetime(2026, 12, 1, 8, 0, tzinfo=tz))
+
+    delivered = notifier.send_discord_notification(
+        label="Paweł",
+        grupa_id="WCY25KX2S0",
+        changes=[change],
+        webhook_url="https://discord.com/api/webhooks/1/token",
+    )
+    assert delivered is True
+    assert responses == []
+
+
+# ---------------------------------------------------------------------------
+# PlanWAT fetch retry handling
+# ---------------------------------------------------------------------------
+
+def test_planwat_fetch_retries_503_and_succeeds(monkeypatch):
+    import scraper
+
+    responses = [_FakeResponse(503), _FakeResponse(503), _FakeResponse(200)]
+
+    class _FakeSession:
+        def get(self, url, timeout=None):
+            return responses.pop(0)
+
+    monkeypatch.setattr(scraper.time, "sleep", lambda _s: None)
+    resp = scraper._get_planwat_with_retries(_FakeSession(), "https://example.test/a.ics", timeout_seconds=5)
+    assert resp.status_code == 200
+    assert responses == []
+
+
+def test_planwat_fetch_does_not_retry_404(monkeypatch):
+    import scraper
+
+    attempts = 0
+
+    class _FakeSession:
+        def get(self, url, timeout=None):
+            nonlocal attempts
+            attempts += 1
+            return _FakeResponse(404)
+
+    monkeypatch.setattr(scraper.time, "sleep", lambda _s: None)
+    resp = scraper._get_planwat_with_retries(_FakeSession(), "https://example.test/missing.ics", timeout_seconds=5)
+    assert resp.status_code == 404
+    assert attempts == 1
+
+
+def test_planwat_fetch_raises_scraper_error_after_network_retries(monkeypatch):
+    import requests
+    import scraper
+
+    attempts = 0
+
+    class _FakeSession:
+        def get(self, url, timeout=None):
+            nonlocal attempts
+            attempts += 1
+            raise requests.ConnectionError("boom")
+
+    monkeypatch.setattr(scraper.time, "sleep", lambda _s: None)
+    with pytest.raises(scraper.ScraperError):
+        scraper._get_planwat_with_retries(
+            _FakeSession(),
+            "https://example.test/a.ics",
+            timeout_seconds=5,
+            max_retries=2,
+        )
+    assert attempts == 3
+

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -15,6 +16,8 @@ from models import LessonEvent
 
 WAT_BASE_URL = "https://planzajec.wcy.wat.edu.pl/pl/rozklad"
 PLANWAT_RAW_BASE = "https://raw.githubusercontent.com/kilerdevs/PlanWAT/data/timetables"
+PLANWAT_FETCH_MAX_RETRIES = 3
+PLANWAT_RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
 DEFAULT_TIMEZONE = "Europe/Warsaw"
 DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
@@ -521,6 +524,58 @@ def _planwat_semester_candidates(today: date, forced_term: str | None) -> list[s
     return [f"{prefix}zima", f"{prefix}lato"]
 
 
+def _planwat_retry_delay(response: requests.Response | None, attempt: int) -> float:
+    if response is not None:
+        retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            try:
+                return min(max(float(retry_after), 0.5), 30.0)
+            except ValueError:
+                pass
+    return min(float(2 ** attempt), 15.0)
+
+
+def _get_planwat_with_retries(
+    session: requests.Session,
+    url: str,
+    timeout_seconds: int,
+    max_retries: int = PLANWAT_FETCH_MAX_RETRIES,
+) -> requests.Response:
+    """Fetch a PlanWAT URL with bounded retries on transient HTTP/network errors."""
+    last_exc: requests.RequestException | None = None
+    last_response: requests.Response | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            response = session.get(url, timeout=timeout_seconds)
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt >= max_retries:
+                raise ScraperError(f"Failed to fetch PlanWAT calendar from {url}: {exc}") from exc
+            delay = _planwat_retry_delay(None, attempt)
+            print(
+                f"[WARN] PlanWAT request error ({type(exc).__name__}) for {url}; "
+                f"retrying in {delay:.1f}s (attempt {attempt + 1}/{max_retries + 1})."
+            )
+            time.sleep(delay)
+            continue
+
+        last_response = response
+        if response.status_code in PLANWAT_RETRY_STATUS_CODES and attempt < max_retries:
+            delay = _planwat_retry_delay(response, attempt)
+            print(
+                f"[WARN] PlanWAT returned HTTP {response.status_code} for {url}; "
+                f"retrying in {delay:.1f}s (attempt {attempt + 1}/{max_retries + 1})."
+            )
+            time.sleep(delay)
+            continue
+        return response
+
+    if last_exc is not None:
+        raise ScraperError(f"Failed to fetch PlanWAT calendar from {url}: {last_exc}") from last_exc
+    assert last_response is not None
+    return last_response
+
+
 def fetch_planwat_schedule(
     grupa_id: str,
     timezone_name: str = DEFAULT_TIMEZONE,
@@ -544,10 +599,7 @@ def fetch_planwat_schedule(
     not_found: list[str] = []
     for term in terms:
         url = f"{PLANWAT_RAW_BASE}/{term}/{grupa_id}.ics"
-        try:
-            response = session.get(url, timeout=timeout_seconds)
-        except requests.RequestException as exc:
-            raise ScraperError(f"Failed to fetch PlanWAT calendar from {url}: {exc}") from exc
+        response = _get_planwat_with_retries(session, url, timeout_seconds=timeout_seconds)
 
         if response.status_code == 404:
             not_found.append(term)
